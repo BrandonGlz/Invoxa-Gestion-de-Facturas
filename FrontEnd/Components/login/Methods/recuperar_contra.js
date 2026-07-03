@@ -21,7 +21,7 @@ const procesarRecuperacion = async (correo) => {
         const respuesta = await peticion.json();
         if (respuesta.length > 0 && respuesta[0].num) {
             sessionStorage.setItem('invoxa_recovery_email', correo);
-            window.location.replace('/Invoxa/FrontEnd/Components/Login/nueva_contra.html');
+            window.location.replace('/Invoxa/FrontEnd/Components/login/nueva_contra.html');
         } else {
             if (contenedorError) contenedorError.textContent = "Acceso denegado.";
         }
