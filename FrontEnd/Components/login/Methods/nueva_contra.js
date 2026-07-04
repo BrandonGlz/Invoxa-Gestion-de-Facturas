@@ -18,7 +18,7 @@ const procesarActualizacion = async (correo, codigo, nuevaContra) => {
         const respuesta = await peticion.json();
         if (respuesta.exito) {
             sessionStorage.removeItem('invoxa_recovery_email');
-            window.location.replace('/Invoxa/FrontEnd/Components/login/login.html');
+            window.location.replace('/Invoxa/FrontEnd/Components/login/volver_login.html');
         }
     } catch (error) {
         const contenedorError = document.getElementById('div-error-recuperar');
