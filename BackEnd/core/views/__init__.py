@@ -1,3 +1,6 @@
-from .kpis import KpiFacturasView, GraficaBarrasView, GraficaPastelView
-from .querys import LoginView, RecuperarContraView
-from .updates import ActualizarContraView
+from .kpis_dashboard import KpiFacturasView, GraficaBarrasView, GraficaPastelView
+from .querys_login import LoginView, RecuperarContraView
+from .updates_login import ActualizarContraView
+from .view_facturas import FacturasView, ProveedoresListView
+from .sp_facturas import SpFacturasView
+from .update_facturas import AutorizarFacturaView

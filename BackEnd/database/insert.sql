@@ -23,7 +23,7 @@ INSERT INTO ROL (codigo, descripcion) VALUES
 ('CPP', 'Cuentas por pagar');
 
 -- Personas
-INSERT INTO PERSONA ("nombrePila", "primApell", "segApell", correo) VALUES 
+INSERT INTO PERSONA (nombre_pila, prim_apell, seg_apell, correo) VALUES 
 ('Brandon', 'Gonzalez', 'Gonzalez', '0323105925@ut-tijuana.edu.mx'),
 ('Yadira', 'Salazar', 'Urtuzuastegui', '0323105871@ut-tijuana.edu.mx'),
 ('Irvin', 'Arce', 'Llamas', '0322103670@ut-tijuana.edu.mx'),
@@ -31,16 +31,16 @@ INSERT INTO PERSONA ("nombrePila", "primApell", "segApell", correo) VALUES
 ('Elizabeth', 'Valdez', 'Anaya', '0322103834@ut-tijuana.edu.mx');
 
 -- Comprobantes de pago
-INSERT INTO COMP_PAGO (fecha, cuenta) VALUES 
-('2026-06-14', '5436653473521234');
+INSERT INTO COMP_PAGO (fecha, monto_pagado, cuenta) VALUES 
+('2026-06-14', 3240, '1234567890123456');
 
 -- Sucursales
-INSERT INTO SUCURSAL (codigo, nombre, rfc, "numCelular", correo) VALUES 
+INSERT INTO SUCURSAL (codigo, nombre, rfc, num_celular, correo) VALUES 
 ('FLO', 'Florido', 'FLO32139U0F', '6633332922', 'sucursal.flo@gmail.com'),
 ('LAU', 'Laurel', 'LAU321903HF', '6633338976', 'sucursal.lau@gmail.com');
 
 -- Usuarios
-INSERT INTO USUARIO (nombre, "contraseña", persona, estado, rol) VALUES 
+INSERT INTO USUARIO (nombre, contraseña, persona, estado, rol) VALUES 
 ('BGonzalez', 'invoxa', 1, 'HAB', 'ADM'),
 ('YSalazar', 'invoxa', 2, 'HAB', 'ADM'),
 ('IArce', 'invoxa', 3, 'HAB', 'ADM'),
@@ -59,9 +59,9 @@ INSERT INTO CONTACTO (correo, proveedor) VALUES
 ('gran.mueble@gmail.com', 2);
 
 -- Facturas
-INSERT INTO FACTURA (codigo, descripcion, "fechaEmision", "precioUnitario", cantidad, total, "subTotal", iva, "limitePago", estado, proveedor, comprobante) VALUES 
-('F0001', 'Mesas de estaciones de trabajo', '2026-06-14', 200, 6, 1296, 1200, 0.08, '2026-06-28', 'REC', 1, NULL),
-('F0002', 'Mesa para reuniones', '2026-06-14', 1500, 2, 3240, 3000, 0.08, '2026-06-28', 'PAG', 2, 1);
+INSERT INTO FACTURA (descripcion, fecha_emision, precio_unitario, cantidad, total, sub_total, iva, limite_pago, estado, proveedor, factura_pdf, factura_xml, comprobante) VALUES 
+('Mesas de estaciones de trabajo', '2026-06-14', 200, 6, 1296, 1200, 0.08, '2026-06-28', 'REC', 1, NULL, NULL, NULL),
+('Mesa para reuniones', '2026-06-14', 1500, 2, 3240, 3000, 0.08, '2026-06-28', 'PAG', 2, NULL, NULL, 1);
 
 -- Reportes
 INSERT INTO REPORTE (nombre, fecha, usuario) VALUES 
@@ -69,9 +69,9 @@ INSERT INTO REPORTE (nombre, fecha, usuario) VALUES
 
 -- Relaciones muchos a muchos
 INSERT INTO FACTURA_PROVEEDOR (factura, proveedor) VALUES 
-('F0001', 1), 
-('F0002', 2);
+(1, 1),
+(2, 2);
 
 INSERT INTO REPORTE_FACTURA (reporte, factura) VALUES 
-(1, 'F0001'), 
-(1, 'F0002');
+(1, 1), 
+(1, 2);

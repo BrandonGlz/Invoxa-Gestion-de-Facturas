@@ -3,6 +3,9 @@ from rest_framework.routers import DefaultRouter
 from .views import KpiFacturasView, GraficaBarrasView, GraficaPastelView 
 from .views import LoginView, RecuperarContraView
 from .views import ActualizarContraView
+from .views import FacturasView, ProveedoresListView
+from .views import SpFacturasView
+from .views import AutorizarFacturaView
 
 router = DefaultRouter()
 
@@ -14,7 +17,10 @@ urlpatterns = [
     path('kpis/facturas/', KpiFacturasView.as_view(), name='kpi-facturas'),
     path('kpis/barras/', GraficaBarrasView.as_view(), name='kpi-barras'),
     path('kpis/pastel/', GraficaPastelView.as_view(), name='kpi-pastel'),
-    
+    path('facturas/', FacturasView.as_view(), name='facturas'),
+    path('proveedores/', ProveedoresListView.as_view(), name='proveedores-list'),
+    path('facturas/insert/', SpFacturasView.as_view(), name='facturas-insert'),
+    path('facturas/autorizar/', AutorizarFacturaView.as_view(), name='facturas-autorizar'),
     path('', include(router.urls)),
 ]
 

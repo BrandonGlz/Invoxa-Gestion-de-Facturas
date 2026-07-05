@@ -1,3 +1,4 @@
+-- Active: 1783202345114@@127.0.0.1@5432@invoxa
 DROP DATABASE IF EXISTS invoxa;
 CREATE DATABASE invoxa;
 
@@ -20,9 +21,9 @@ CREATE TABLE EDO_FACTURA(
 
 CREATE TABLE PERSONA(
     num SERIAL PRIMARY KEY,
-    nombrePila VARCHAR(20) NOT NULL,
-    primApell VARCHAR(20) NOT NULL,
-    segApell VARCHAR(20) NOT NULL,
+    nombre_pila VARCHAR(20) NOT NULL,
+    prim_apell VARCHAR(20) NOT NULL,
+    seg_apell VARCHAR(20) NOT NULL,
     correo VARCHAR(50) NOT NULL
 );
 
@@ -34,6 +35,7 @@ CREATE TABLE ROL(
 CREATE TABLE COMP_PAGO(
     num SERIAL PRIMARY KEY,
     fecha DATE NOT NULL,
+    monto_pagado DECIMAL(10,2) NOT NULL,
     cuenta CHAR(18) NOT NULL
 );
 
@@ -41,7 +43,7 @@ CREATE TABLE SUCURSAL(
     codigo VARCHAR(3) PRIMARY KEY,
     nombre VARCHAR(20) NOT NULL,
     rfc CHAR(13) NOT NULL,
-    numCelular CHAR(10) NOT NULL,
+    num_celular CHAR(10) NOT NULL,
     correo VARCHAR(50) NOT NULL
 );
 
@@ -79,17 +81,19 @@ CREATE TABLE CONTACTO(
 );
 
 CREATE TABLE FACTURA(
-    codigo VARCHAR(5) PRIMARY KEY,
+    num SERIAL PRIMARY KEY,
     descripcion VARCHAR(50) NOT NULL,
-    fechaEmision DATE NOT NULL,
-    precioUnitario DECIMAL(10,2) NOT NULL,
+    fecha_emision DATE NOT NULL,
+    precio_unitario DECIMAL(10,2) NOT NULL,
     cantidad INT NOT NULL,
     total DECIMAL(10,2) NOT NULL, 
-    subTotal DECIMAL(10,2) NOT NULL, 
+    sub_total DECIMAL(10,2) NOT NULL, 
     iva DECIMAL(10,2) NOT NULL,
-    limitePago DATE NOT NULL,
+    limite_pago DATE NOT NULL,
     estado VARCHAR(3) NOT NULL,
     proveedor INT NOT NULL,
+    factura_pdf BYTEA NULL,
+    factura_xml BYTEA NULL,
     comprobante INT NULL,
     FOREIGN KEY(estado) REFERENCES EDO_FACTURA(codigo),
     FOREIGN KEY(proveedor) REFERENCES PROVEEDOR(num),
@@ -107,17 +111,17 @@ CREATE TABLE REPORTE(
 -- RELACION DE MUCHOS A MUCHOS
 
 CREATE TABLE FACTURA_PROVEEDOR(
-    factura VARCHAR(5),
+    factura INT,
     proveedor INT,
     PRIMARY KEY(factura, proveedor),
-    FOREIGN KEY(factura) REFERENCES FACTURA(codigo),
+    FOREIGN KEY(factura) REFERENCES FACTURA(num),
     FOREIGN KEY(proveedor) REFERENCES PROVEEDOR(num)
 );
 
 CREATE TABLE REPORTE_FACTURA(
     reporte INT,
-    factura VARCHAR(5),
+    factura INT,
     PRIMARY KEY(reporte, factura),
     FOREIGN KEY(reporte) REFERENCES REPORTE(num),
-    FOREIGN KEY(factura) REFERENCES FACTURA(codigo)
+    FOREIGN KEY(factura) REFERENCES FACTURA(num)
 );

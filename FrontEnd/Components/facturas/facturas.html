@@ -1,1 +1,138 @@
-Facturas
+<link rel="stylesheet" href="/Invoxa/FrontEnd/Components/facturas/Styles/facturas.css">
+
+<div class="invoxa-facturas-toolbar">
+    <button class="invoxa-btn-filtro">
+        <img src="/Invoxa/FrontEnd/Api/content/facturas/filtro.png" alt="Filtro">
+    </button>
+
+    <div class="invoxa-caja-busqueda">
+        <img src="/Invoxa/FrontEnd/Api/content/facturas/busqueda.png" alt="Buscar">
+        <input type="text" id="inputBusqueda" placeholder="Buscar por proveedor o factura">
+    </div>
+
+    <select class="invoxa-select-estados" id="selectEstados">
+        <option value="">Todos los estados</option>
+        <option value="Recibida">Recibida</option>
+        <option value="Autorizada">Autorizada</option>
+        <option value="Pagada">Pagada</option>
+    </select>
+
+    <button class="invoxa-btn-agregar" id="btnAgregar">
+        <img src="/Invoxa/FrontEnd/Api/content/facturas/agregar.png" alt="Agregar">
+        Agregar
+    </button>
+
+    <button class="invoxa-btn-agregar" id="btnAgregarForm">
+        <img src="/Invoxa/FrontEnd/Api/content/facturas/agregar.png" alt="Agregar en form">
+        Agregar en form
+    </button>
+</div>
+
+<div class="invoxa-facturas-fondo">
+    <div class="invoxa-facturas-silueta">
+        <table class="invoxa-facturas-tabla">
+            <thead>
+                <tr>
+                    <th>Factura</th>
+                    <th>Proveedor</th>
+                    <th>Fecha de emisión</th>
+                    <th>Monto a pagar</th>
+                    <th>Limite de pago</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="facturasBody">
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal para cargar factura -->
+<div class="invoxa-modal-overlay" id="modalCargarFactura">
+    <div class="invoxa-modal-card">
+        <button class="invoxa-modal-cerrar" id="btnCerrarModal" aria-label="Cerrar">&times;</button>
+
+        <button class="invoxa-modal-titulo-btn" type="button">Cargar archivo XML/PDF</button>
+
+        <div class="invoxa-dropzone" id="dropzoneArchivo">
+            <input type="file" id="inputArchivo" accept=".xml,.pdf" hidden multiple>
+            <img id="iconoCargarArchivo" class="invoxa-dropzone-icono" alt="Cargar archivo">
+            <p class="invoxa-dropzone-texto">Arrastra y sube tus archivos</p>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para agregar factura campo por campo -->
+<div class="invoxa-modal-overlay" id="modalAgregarForm">
+    <div class="invoxa-modal-card invoxa-modal-card-form">
+        <button class="invoxa-modal-cerrar" id="btnCerrarModalForm" aria-label="Cerrar">&times;</button>
+
+        <h2 class="invoxa-form-titulo">Agregar factura</h2>
+
+        <form id="formAgregarFactura" class="invoxa-form-factura">
+            <div class="invoxa-form-grid">
+                <label class="invoxa-form-campo">
+                    <span>Descripción</span>
+                    <input type="text" id="fDescripcion" maxlength="50" required>
+                </label>
+
+                <label class="invoxa-form-campo">
+                    <span>Fecha de emisión</span>
+                    <input type="date" id="fFechaEmision" required>
+                </label>
+
+                <label class="invoxa-form-campo">
+                    <span>Límite de pago</span>
+                    <input type="date" id="fLimitePago" required>
+                </label>
+
+                <label class="invoxa-form-campo">
+                    <span>Precio unitario</span>
+                    <input type="number" id="fPrecioUnitario" step="0.01" min="0" required>
+                </label>
+
+                <label class="invoxa-form-campo">
+                    <span>Cantidad</span>
+                    <input type="number" id="fCantidad" step="1" min="1" required>
+                </label>
+
+                <label class="invoxa-form-campo">
+                    <span>Tasa de IVA</span>
+                    <select id="fTasaIva" required>
+                        <option value="0.16">16%</option>
+                        <option value="0.08">8%</option>
+                        <option value="0">0% (exento)</option>
+                    </select>
+                </label>
+
+                <label class="invoxa-form-campo">
+                    <span>Proveedor</span>
+                    <select id="fProveedor" required>
+                        <option value="" disabled selected>Selecciona un proveedor</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="invoxa-form-calculados">
+                <div class="invoxa-form-calculado-item">
+                    <span>Sub total</span>
+                    <strong id="calcSubTotal">$0.00</strong>
+                </div>
+                <div class="invoxa-form-calculado-item">
+                    <span>IVA</span>
+                    <strong id="calcIva">$0.00</strong>
+                </div>
+                <div class="invoxa-form-calculado-item invoxa-form-calculado-total">
+                    <span>Total</span>
+                    <strong id="calcTotal">$0.00</strong>
+                </div>
+            </div>
+
+            <div class="invoxa-form-acciones">
+                <button type="button" class="invoxa-btn-cancelar" id="btnCancelarForm">Cancelar</button>
+                <button type="submit" class="invoxa-btn-guardar">Guardar factura</button>
+            </div>
+        </form>
+    </div>
+</div>

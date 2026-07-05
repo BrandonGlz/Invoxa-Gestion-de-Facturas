@@ -1,11 +1,13 @@
 from django.db import models
 
+
 class EdoUsuario(models.Model):
     codigo = models.CharField(max_length=3, primary_key=True)
     descripcion = models.CharField(max_length=20)
 
     class Meta:
         db_table = 'edo_usuario'
+
 
 class EdoProveedor(models.Model):
     codigo = models.CharField(max_length=3, primary_key=True)
@@ -14,6 +16,7 @@ class EdoProveedor(models.Model):
     class Meta:
         db_table = 'edo_proveedor'
 
+
 class EdoFactura(models.Model):
     codigo = models.CharField(max_length=3, primary_key=True)
     descripcion = models.CharField(max_length=20)
@@ -21,15 +24,17 @@ class EdoFactura(models.Model):
     class Meta:
         db_table = 'edo_factura'
 
+
 class Persona(models.Model):
     num = models.AutoField(primary_key=True)
-    nombrePila = models.CharField(max_length=20)
-    primApell = models.CharField(max_length=20)
-    segApell = models.CharField(max_length=20)
+    nombre_pila = models.CharField(max_length=20, db_column='nombre_pila')
+    prim_apell = models.CharField(max_length=20, db_column='prim_apell')
+    seg_apell = models.CharField(max_length=20, db_column='seg_apell')
     correo = models.CharField(max_length=50)
 
     class Meta:
         db_table = 'persona'
+
 
 class Rol(models.Model):
     codigo = models.CharField(max_length=3, primary_key=True)
@@ -38,23 +43,27 @@ class Rol(models.Model):
     class Meta:
         db_table = 'rol'
 
+
 class CompPago(models.Model):
     num = models.AutoField(primary_key=True)
     fecha = models.DateField()
+    monto_pagado = models.DecimalField(max_digits=10, decimal_places=2, db_column='monto_pagado')
     cuenta = models.CharField(max_length=18)
 
     class Meta:
         db_table = 'comp_pago'
 
+
 class Sucursal(models.Model):
     codigo = models.CharField(max_length=3, primary_key=True)
     nombre = models.CharField(max_length=20)
     rfc = models.CharField(max_length=13)
-    numCelular = models.CharField(max_length=10)
+    num_celular = models.CharField(max_length=10, db_column='num_celular')
     correo = models.CharField(max_length=50)
 
     class Meta:
         db_table = 'sucursal'
+
 
 class Usuario(models.Model):
     num = models.AutoField(primary_key=True)
@@ -67,6 +76,7 @@ class Usuario(models.Model):
     class Meta:
         db_table = 'usuario'
 
+
 class Proveedor(models.Model):
     num = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=20)
@@ -78,6 +88,7 @@ class Proveedor(models.Model):
     class Meta:
         db_table = 'proveedor'
 
+
 class Contacto(models.Model):
     num = models.AutoField(primary_key=True)
     correo = models.CharField(max_length=50)
@@ -86,22 +97,26 @@ class Contacto(models.Model):
     class Meta:
         db_table = 'contacto'
 
+
 class Factura(models.Model):
-    codigo = models.CharField(max_length=5, primary_key=True)
+    num = models.AutoField(primary_key=True)
     descripcion = models.CharField(max_length=50)
-    fechaEmision = models.DateField()
-    precioUnitario = models.DecimalField(max_digits=10, decimal_places=2)
+    fecha_emision = models.DateField(db_column='fecha_emision')
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2, db_column='precio_unitario')
     cantidad = models.IntegerField()
     total = models.DecimalField(max_digits=10, decimal_places=2)
-    subTotal = models.DecimalField(max_digits=10, decimal_places=2)
+    sub_total = models.DecimalField(max_digits=10, decimal_places=2, db_column='sub_total')
     iva = models.DecimalField(max_digits=10, decimal_places=2)
-    limitePago = models.DateField()
+    limite_pago = models.DateField(db_column='limite_pago')
     estado = models.ForeignKey(EdoFactura, on_delete=models.CASCADE, db_column='estado')
     proveedor = models.ForeignKey(Proveedor, on_delete=models.CASCADE, db_column='proveedor')
+    factura_pdf = models.BinaryField(db_column='factura_pdf', null=True, blank=True)
+    factura_xml = models.BinaryField(db_column='factura_xml', null=True, blank=True)
     comprobante = models.ForeignKey(CompPago, on_delete=models.SET_NULL, null=True, blank=True, db_column='comprobante')
 
     class Meta:
         db_table = 'factura'
+
 
 class Reporte(models.Model):
     num = models.AutoField(primary_key=True)
@@ -112,6 +127,7 @@ class Reporte(models.Model):
     class Meta:
         db_table = 'reporte'
 
+
 class FacturaProveedor(models.Model):
     factura = models.ForeignKey(Factura, on_delete=models.CASCADE, db_column='factura')
     proveedor = models.ForeignKey(Proveedor, on_delete=models.CASCADE, db_column='proveedor')
@@ -119,6 +135,7 @@ class FacturaProveedor(models.Model):
     class Meta:
         db_table = 'factura_proveedor'
         unique_together = (('factura', 'proveedor'),)
+
 
 class ReporteFactura(models.Model):
     reporte = models.ForeignKey(Reporte, on_delete=models.CASCADE, db_column='reporte')
