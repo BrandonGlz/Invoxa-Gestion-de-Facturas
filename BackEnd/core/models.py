@@ -107,7 +107,7 @@ class Factura(models.Model):
     total = models.DecimalField(max_digits=10, decimal_places=2)
     sub_total = models.DecimalField(max_digits=10, decimal_places=2, db_column='sub_total')
     iva = models.DecimalField(max_digits=10, decimal_places=2)
-    limite_pago = models.DateField(db_column='limite_pago')
+    limite_pago = models.DateField(db_column='limite_pago', null=True, blank=True)
     estado = models.ForeignKey(EdoFactura, on_delete=models.CASCADE, db_column='estado')
     proveedor = models.ForeignKey(Proveedor, on_delete=models.CASCADE, db_column='proveedor')
     factura_pdf = models.BinaryField(db_column='factura_pdf', null=True, blank=True)

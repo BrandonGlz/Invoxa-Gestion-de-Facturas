@@ -136,6 +136,12 @@ DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 CORS_ALLOWED_ORIGINS = [
     'http://localhost',
     'http://localhost:80',
+    'http://localhost:5500',
     'http://127.0.0.1',
 ]
+
+# --- Negocio: carga de facturas por XML (CFDI) ---
+# RFC de Invoxa como receptor del CFDI. Toda factura cargada debe tener este RFC
+# en cfdi:Receptor/@Rfc; si no coincide, la carga se rechaza.
+RFC_RECEPTOR_INVOXA = 'CIN200115AB3'
 

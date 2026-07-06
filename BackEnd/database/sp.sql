@@ -52,3 +52,50 @@ BEGIN
     RAISE NOTICE 'Factura % insertada: sub_total=%, iva=%, total=%', p_num, v_sub_total, v_iva, v_total;
 END;
 $$;
+
+
+-- Insercion de factura a partir de un CFDI (XML).
+-- A diferencia de sp_insertar_factura, NO recalcula montos: inserta sub_total,
+-- iva y total tal como vienen del comprobante. Guarda el XML crudo en factura_xml.
+-- No maneja uuid/folio/serie (diferido; ver database/notas_pendientes_xml.md).
+-- limite_pago se inserta NULL: la fecha limite de pago no se deriva en la carga
+-- XML; un proceso aparte (config padre) la definira despues.
+CREATE OR REPLACE PROCEDURE sp_insertar_factura_cfdi(
+    p_descripcion      VARCHAR(50),
+    p_fecha_emision    DATE,
+    p_precio_unitario  DECIMAL(10,2),
+    p_cantidad         INTEGER,
+    p_sub_total        DECIMAL(10,2),
+    p_iva              DECIMAL(10,2),
+    p_total            DECIMAL(10,2),
+    p_proveedor        INTEGER,
+    p_factura_xml      BYTEA,
+    OUT p_num          INTEGER,
+    p_estado           VARCHAR(3) DEFAULT 'REC'
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM proveedor WHERE num = p_proveedor) THEN
+        RAISE EXCEPTION 'El proveedor % no existe', p_proveedor;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM edo_factura WHERE codigo = p_estado) THEN
+        RAISE EXCEPTION 'El estado de factura % no es válido', p_estado;
+    END IF;
+
+    INSERT INTO factura (
+        descripcion, fecha_emision, precio_unitario, cantidad,
+        total, sub_total, iva, limite_pago, estado, proveedor, factura_xml
+    ) VALUES (
+        p_descripcion, p_fecha_emision, p_precio_unitario, p_cantidad,
+        p_total, p_sub_total, p_iva, NULL, p_estado, p_proveedor, p_factura_xml
+    )
+    RETURNING num INTO p_num;
+
+    INSERT INTO factura_proveedor (factura, proveedor)
+    VALUES (p_num, p_proveedor);
+
+    RAISE NOTICE 'Factura CFDI % insertada: sub_total=%, iva=%, total=%', p_num, p_sub_total, p_iva, p_total;
+END;
+$$;

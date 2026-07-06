@@ -6,6 +6,7 @@ from .views import ActualizarContraView
 from .views import FacturasView, ProveedoresListView
 from .views import SpFacturasView
 from .views import AutorizarFacturaView
+from .views import CargaFacturaXmlView
 
 router = DefaultRouter()
 
@@ -21,6 +22,7 @@ urlpatterns = [
     path('proveedores/', ProveedoresListView.as_view(), name='proveedores-list'),
     path('facturas/insert/', SpFacturasView.as_view(), name='facturas-insert'),
     path('facturas/autorizar/', AutorizarFacturaView.as_view(), name='facturas-autorizar'),
+    path('facturas/cargar-xml/', CargaFacturaXmlView.as_view(), name='facturas-cargar-xml'),
     path('', include(router.urls)),
 ]
 

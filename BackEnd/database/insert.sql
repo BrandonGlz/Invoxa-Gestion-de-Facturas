@@ -48,15 +48,17 @@ INSERT INTO USUARIO (nombre, contraseña, persona, estado, rol) VALUES
 ('EValdez', 'invoxa', 5, 'HAB', 'ADM');
 
 -- Proveedores
-INSERT INTO PROVEEDOR (nombre, rfc, usuario, estado, sucursal) VALUES 
-('MiniMuebles', 'MFG123412F', 2, 'HAB', 'FLO'),
-('GranMueble', 'MJU123412G', 2, 'HAB', 'LAU');
+-- RFC coincide con el Emisor de los CFDI de prueba (FacturasPruebas/) para permitir la carga XML end-to-end.
+INSERT INTO PROVEEDOR (nombre, rfc, usuario, estado, sucursal) VALUES
+('Suministros Norte', 'SIN180203QX4', 2, 'HAB', 'FLO'),   -- A1001, A1002, A1001-duplicada
+('Papeleria Tijuana', 'PCT150612HT8', 2, 'HAB', 'LAU'),   -- B2050
+('Limpieza Profesional', 'SLP191105KM2', 2, 'HAB', 'FLO'); -- C305
 
 -- Contactos
-INSERT INTO CONTACTO (correo, proveedor) VALUES 
-('cont.minimuebles@gmail.com', 1),
-('man.minimuebles@gmail.com', 1),
-('gran.mueble@gmail.com', 2);
+INSERT INTO CONTACTO (correo, proveedor) VALUES
+('contacto.suministrosnorte@gmail.com', 1),
+('ventas.papeleriatijuana@gmail.com', 2),
+('contacto.limpiezaprof@gmail.com', 3);
 
 -- Facturas
 INSERT INTO FACTURA (descripcion, fecha_emision, precio_unitario, cantidad, total, sub_total, iva, limite_pago, estado, proveedor, factura_pdf, factura_xml, comprobante) VALUES 

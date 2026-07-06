@@ -4,3 +4,4 @@ from .updates_login import ActualizarContraView
 from .view_facturas import FacturasView, ProveedoresListView
 from .sp_facturas import SpFacturasView
 from .update_facturas import AutorizarFacturaView
+from .carga_xml_facturas import CargaFacturaXmlView

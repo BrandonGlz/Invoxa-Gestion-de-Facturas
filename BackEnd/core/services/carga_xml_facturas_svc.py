@@ -1,0 +1,217 @@
+"""
+Carga manual de facturas a partir de un CFDI 4.0 (XML).
+
+Diseñado agnóstico al origen: la lógica trabaja sobre los *bytes* del XML, no
+sobre un request HTTP, para que una futura ingesta por IMAP reuse el mismo
+servicio (ver database/notas_pendientes_xml.md).
+
+En esta fase NO hay deduplicación por UUID ni columnas uuid/folio/serie: solo se
+extrae lo que mapea a las columnas existentes de FACTURA.
+"""
+
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+
+from lxml import etree
+from django.conf import settings
+from django.db import connection
+
+
+# Namespaces del CFDI 4.0.
+NS = {
+    'cfdi': 'http://www.sat.gob.mx/cfd/4',
+    'tfd': 'http://www.sat.gob.mx/TimbreFiscalDigital',
+}
+
+# Tolerancia (en pesos) para la validación ligera de montos.
+TOLERANCIA_MONTOS = Decimal('1')
+
+
+class CargaXmlError(Exception):
+    """Error de negocio con código HTTP asociado para que la view lo mapee."""
+
+    def __init__(self, mensaje, status=400):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+        self.status = status
+
+
+def _a_decimal(valor):
+    try:
+        return Decimal(valor)
+    except (InvalidOperation, TypeError):
+        return None
+
+
+def parse_cfdi(xml_bytes):
+    """
+    Parser PURO: extrae del XML solo lo que mapea a columnas de FACTURA y lo
+    devuelve como dict. No toca la BD ni valida reglas de negocio.
+
+    Devuelve:
+        {
+          'serie', 'folio',           # informativos (no se persisten en esta fase)
+          'fecha': date,              # de @Fecha, truncado a fecha
+          'sub_total': Decimal,
+          'total': Decimal,
+          'iva': Decimal,             # de cfdi:Impuestos/@TotalImpuestosTrasladados (monto)
+          'emisor_rfc': str,
+          'receptor_rfc': str,
+          'conceptos': [str, ...],    # descripciones de cada cfdi:Concepto
+        }
+
+    Lanza ValueError si el XML está malformado o no tiene la estructura esperada.
+    """
+    try:
+        root = etree.fromstring(xml_bytes)
+    except etree.XMLSyntaxError as exc:
+        raise ValueError(f'XML malformado: {exc}') from exc
+
+    if not root.tag.endswith('}Comprobante'):
+        raise ValueError('El XML no es un CFDI (falta el nodo Comprobante).')
+
+    emisor = root.find('cfdi:Emisor', NS)
+    receptor = root.find('cfdi:Receptor', NS)
+    if emisor is None or receptor is None:
+        raise ValueError('El CFDI no tiene nodo Emisor o Receptor.')
+
+    # @Fecha viene como datetime ISO (2026-01-15T10:30:00); truncamos a fecha.
+    fecha_attr = root.get('Fecha')
+    if not fecha_attr:
+        raise ValueError('El CFDI no tiene atributo Fecha.')
+    try:
+        fecha = datetime.fromisoformat(fecha_attr).date()
+    except ValueError as exc:
+        raise ValueError(f'Fecha del CFDI inválida: {fecha_attr}') from exc
+
+    # IVA = total de impuestos trasladados a nivel comprobante (nodo hijo directo).
+    impuestos = root.find('cfdi:Impuestos', NS)
+    iva = Decimal('0.00')
+    if impuestos is not None and impuestos.get('TotalImpuestosTrasladados') is not None:
+        iva = _a_decimal(impuestos.get('TotalImpuestosTrasladados')) or Decimal('0.00')
+
+    conceptos = [
+        (c.get('Descripcion') or '').strip()
+        for c in root.findall('cfdi:Conceptos/cfdi:Concepto', NS)
+    ]
+
+    return {
+        'serie': root.get('Serie'),
+        'folio': root.get('Folio'),
+        'fecha': fecha,
+        'sub_total': _a_decimal(root.get('SubTotal')),
+        'total': _a_decimal(root.get('Total')),
+        'iva': iva,
+        'emisor_rfc': (emisor.get('Rfc') or '').strip().upper(),
+        'receptor_rfc': (receptor.get('Rfc') or '').strip().upper(),
+        'conceptos': conceptos,
+    }
+
+
+def resolver_proveedor_por_rfc(rfc):
+    """Devuelve el num de PROVEEDOR cuyo RFC coincide, o None. Normaliza
+    mayúsculas y recorta el padding de CHAR(13)."""
+    rfc_norm = (rfc or '').strip().upper()
+    if not rfc_norm:
+        return None
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT num FROM proveedor WHERE UPPER(TRIM(rfc)) = %s",
+            [rfc_norm],
+        )
+        fila = cursor.fetchone()
+    return fila[0] if fila else None
+
+
+def _insertar_factura_cfdi(datos_factura, xml_bytes):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "CALL sp_insertar_factura_cfdi(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s);",
+            [
+                datos_factura['descripcion'],
+                datos_factura['fecha_emision'],
+                datos_factura['precio_unitario'],
+                datos_factura['cantidad'],
+                datos_factura['sub_total'],
+                datos_factura['iva'],
+                datos_factura['total'],
+                datos_factura['proveedor'],
+                xml_bytes,          # psycopg2 adapta bytes -> BYTEA
+                None,               # OUT p_num
+                'REC',              # estado inicial
+            ],
+        )
+        fila = cursor.fetchone()
+    return fila[0] if fila else None
+
+
+def registrar_factura_xml(xml_bytes):
+    """
+    Orquesta la carga: parse -> validaciones de negocio -> resolver proveedor
+    -> insertar. Devuelve dict con num, mensaje y advertencias.
+
+    Lanza CargaXmlError (con .status) en fallos de negocio.
+    """
+    # Parseo (los errores de estructura/formato se traducen a 400).
+    try:
+        datos = parse_cfdi(xml_bytes)
+    except ValueError as exc:
+        raise CargaXmlError(str(exc), 400) from exc
+
+    # El CFDI debe traer al menos un concepto.
+    if not datos['conceptos']:
+        raise CargaXmlError('El CFDI no contiene conceptos.', 400)
+
+    # El receptor debe ser Invoxa.
+    if datos['receptor_rfc'] != settings.RFC_RECEPTOR_INVOXA.upper():
+        raise CargaXmlError(
+            f"El RFC receptor {datos['receptor_rfc']} no corresponde a Invoxa "
+            f"({settings.RFC_RECEPTOR_INVOXA}).",
+            400,
+        )
+
+    # El emisor debe existir como proveedor registrado (no se auto-crea).
+    proveedor = resolver_proveedor_por_rfc(datos['emisor_rfc'])
+    if proveedor is None:
+        raise CargaXmlError(
+            f"Proveedor no registrado para el RFC emisor {datos['emisor_rfc']}.",
+            400,
+        )
+
+    if datos['sub_total'] is None or datos['total'] is None:
+        raise CargaXmlError('El CFDI no tiene SubTotal o Total válidos.', 400)
+
+    # Multi-concepto (opción C): descripción sintética si hay varios conceptos.
+    num_conceptos = len(datos['conceptos'])
+    if num_conceptos > 1:
+        descripcion = f'{num_conceptos} conceptos'
+    else:
+        descripcion = datos['conceptos'][0] or 'Sin descripción'
+    descripcion = descripcion[:50]
+
+    datos_factura = {
+        'descripcion': descripcion,
+        'fecha_emision': datos['fecha'],
+        'cantidad': 1,
+        'precio_unitario': datos['sub_total'],
+        'sub_total': datos['sub_total'],
+        'iva': datos['iva'],
+        'total': datos['total'],
+        'proveedor': proveedor,
+    }
+
+    # Validación ligera de montos: advertir, no rechazar (con retenciones
+    # sub_total + iva no siempre es igual a total).
+    advertencias = []
+    if abs((datos['sub_total'] + datos['iva']) - datos['total']) > TOLERANCIA_MONTOS:
+        advertencias.append(
+            'sub_total + iva no coincide con total (posibles retenciones u otros impuestos).'
+        )
+
+    num = _insertar_factura_cfdi(datos_factura, xml_bytes)
+
+    return {
+        'num': num,
+        'mensaje': f'Factura {num} cargada correctamente desde XML.',
+        'advertencias': advertencias,
+    }

@@ -4,6 +4,7 @@ const URL_API = "http://localhost:8000/api/facturas/";
 const URL_API_INSERT = "http://localhost:8000/api/facturas/insert/";
 const URL_API_UPDATE = "http://localhost:8000/api/facturas/autorizar/";
 const URL_API_PROVEEDORES = "http://localhost:8000/api/proveedores/";
+const URL_API_CARGAR_XML = URL_API + "cargar-xml/";
 
 // Íconos usados en los botones de acción de cada fila.
 // Agrupados en un solo objeto para no repetir RUTA_ICONOS una y otra vez.
@@ -29,6 +30,18 @@ const BADGE_POR_ESTADO = {
 // Se guarda aquí para poder filtrar en el cliente sin volver a pedirle nada al servidor.
 let facturasCompletas = [];
 let proveedoresCompletos = [];
+
+// Estado de los filtros avanzados del panel (botón de filtro).
+// Se actualiza al presionar "Aplicar" y se combina con la búsqueda y el estado.
+let filtrosAvanzados = {
+    proveedor: "",
+    usarEmision: false,
+    usarLimite: false,
+    fechaDesde: "",
+    fechaHasta: "",
+    montoMin: null,
+    montoMax: null,
+};
 
 export function init() {
     pintarTabla([]);
@@ -93,6 +106,7 @@ async function cargarProveedores() {
     }
 
     pintarListaProveedores();
+    pintarProveedoresFiltro();
 }
 
 async function enviarNuevaFactura() {
@@ -158,6 +172,27 @@ function pintarListaProveedores() {
     proveedoresCompletos.forEach(proveedor => {
         const opcion = document.createElement("option");
         opcion.value = proveedor.numero_proveedor;
+        opcion.textContent = proveedor.nombre_proveedor;
+        select.appendChild(opcion);
+    });
+}
+
+// Llena el select de proveedores del panel de filtros.
+// El valor es el nombre porque así lo devuelve la API en cada factura (obtenerNombreProveedor).
+function pintarProveedoresFiltro() {
+    const select = document.getElementById("filtroProveedor");
+    if (!select) return;
+
+    select.replaceChildren();
+
+    const opcionDefecto = document.createElement("option");
+    opcionDefecto.value = "";
+    opcionDefecto.textContent = "Selecciona un proveedor";
+    select.appendChild(opcionDefecto);
+
+    proveedoresCompletos.forEach(proveedor => {
+        const opcion = document.createElement("option");
+        opcion.value = proveedor.nombre_proveedor;
         opcion.textContent = proveedor.nombre_proveedor;
         select.appendChild(opcion);
     });
@@ -296,6 +331,21 @@ function configurarEventos() {
     document.getElementById("btnAgregar").addEventListener("click", abrirModalCargarFactura);
     document.getElementById("btnAgregarForm").addEventListener("click", abrirModalAgregarForm);
 
+    // Panel de filtros
+    document.getElementById("btnFiltro").addEventListener("click", (e) => {
+        e.stopPropagation();
+        togglePanelFiltro();
+    });
+    document.getElementById("btnAplicarFiltro").addEventListener("click", aplicarFiltrosAvanzados);
+    document.getElementById("btnLimpiarFiltro").addEventListener("click", limpiarFiltrosAvanzados);
+
+    // Cerrar el panel al hacer click fuera de él
+    document.addEventListener("click", (e) => {
+        const panel = document.getElementById("filtroPanel");
+        if (!panel.classList.contains("invoxa-filtro-abierto")) return;
+        if (!e.target.closest(".invoxa-filtro-wrapper")) cerrarPanelFiltro();
+    });
+
     configurarModalCargarFactura();
     configurarModalAgregarForm();
 }
@@ -346,12 +396,43 @@ function configurarModalCargarFactura() {
     });
 }
 
-function manejarArchivosSeleccionados(archivos) {
+async function manejarArchivosSeleccionados(archivos) {
     if (!archivos || archivos.length === 0) return;
 
-    Array.from(archivos).forEach(archivo => {
-        console.log("Archivo recibido:", archivo.name, archivo.type, archivo.size + " bytes");
-    });
+    // Solo el primer archivo, consistente con el backend (ignora el resto).
+    const archivo = archivos[0];
+
+    const formData = new FormData();
+    formData.append("archivo", archivo);
+
+    try {
+        // peticionJson reusa el patrón de fetch del resto del componente:
+        // en 201 devuelve el resultado; en 400/500 lanza Error con el mensaje del backend.
+        const resultado = await peticionJson(URL_API_CARGAR_XML, {
+            method: "POST",
+            body: formData, // sin Content-Type: el navegador pone el boundary de multipart
+        });
+
+        // Éxito (201): mostrar mensaje y las advertencias que devuelva el backend.
+        let mensaje = resultado.mensaje || "Factura cargada correctamente.";
+        if (Array.isArray(resultado.advertencias) && resultado.advertencias.length > 0) {
+            mensaje += "\n\nAdvertencias:\n- " + resultado.advertencias.join("\n- ");
+        }
+        alert(mensaje);
+
+        cerrarModalCargarFactura();
+        cargarFacturas(); // refresca la tabla para que aparezca la nueva factura sin recargar
+    } catch (error) {
+        // 400: mensaje de validación del backend (proveedor no registrado, no-XML,
+        // malformado, RFC receptor incorrecto). 500/red: error inesperado.
+        // No se oculta el mensaje: es lo que le dice al usuario por qué se rechazó.
+        console.error("Error al cargar factura por XML:", error);
+        alert("No se pudo cargar la factura: " + error.message);
+    } finally {
+        // Limpia el input para poder volver a seleccionar el mismo archivo.
+        const input = document.getElementById("inputArchivo");
+        if (input) input.value = "";
+    }
 }
 
 //agregar factura campo por campo
@@ -413,8 +494,92 @@ function aplicarFiltros() {
 
         const coincideEstado = estadoSeleccionado === "" || obtenerEstado(factura) === estadoSeleccionado;
 
-        return coincideTexto && coincideEstado;
+        const coincideProveedor =
+            filtrosAvanzados.proveedor === "" ||
+            obtenerNombreProveedor(factura) === filtrosAvanzados.proveedor;
+
+        const coincideFecha = coincideRangoFecha(factura);
+
+        const total = Number(obtenerTotal(factura)) || 0;
+        const coincideMontoMin = filtrosAvanzados.montoMin === null || total >= filtrosAvanzados.montoMin;
+        const coincideMontoMax = filtrosAvanzados.montoMax === null || total <= filtrosAvanzados.montoMax;
+
+        return coincideTexto && coincideEstado && coincideProveedor &&
+               coincideFecha && coincideMontoMin && coincideMontoMax;
     });
 
     pintarTabla(filtradas);
+}
+
+// Revisa si una factura entra en el rango de fechas del panel.
+// Solo aplica sobre los campos de fecha que estén marcados con checkbox;
+// si ninguno está marcado o no hay rango, no filtra por fecha.
+function coincideRangoFecha(factura) {
+    const { usarEmision, usarLimite, fechaDesde, fechaHasta } = filtrosAvanzados;
+
+    if (!usarEmision && !usarLimite) return true;
+    if (!fechaDesde && !fechaHasta) return true;
+
+    const fechas = [];
+    if (usarEmision) fechas.push(formatearFecha(obtenerFechaEmision(factura)));
+    if (usarLimite) fechas.push(formatearFecha(obtenerLimitePago(factura)));
+
+    return fechas.some(fecha => dentroDeRango(fecha, fechaDesde, fechaHasta));
+}
+
+// Compara fechas en formato "YYYY-MM-DD", donde la comparación de strings ya respeta el orden cronológico.
+function dentroDeRango(fecha, desde, hasta) {
+    if (!fecha) return false;
+    if (desde && fecha < desde) return false;
+    if (hasta && fecha > hasta) return false;
+    return true;
+}
+
+// Panel de filtros: abrir/cerrar, aplicar y limpiar.
+function togglePanelFiltro() {
+    document.getElementById("filtroPanel").classList.toggle("invoxa-filtro-abierto");
+}
+
+function cerrarPanelFiltro() {
+    document.getElementById("filtroPanel").classList.remove("invoxa-filtro-abierto");
+}
+
+function aplicarFiltrosAvanzados() {
+    const min = parseFloat(document.getElementById("filtroMontoMin").value);
+    const max = parseFloat(document.getElementById("filtroMontoMax").value);
+
+    filtrosAvanzados = {
+        proveedor: document.getElementById("filtroProveedor").value,
+        usarEmision: document.getElementById("filtroChkEmision").checked,
+        usarLimite: document.getElementById("filtroChkLimite").checked,
+        fechaDesde: document.getElementById("filtroFechaDesde").value,
+        fechaHasta: document.getElementById("filtroFechaHasta").value,
+        montoMin: Number.isNaN(min) ? null : min,
+        montoMax: Number.isNaN(max) ? null : max,
+    };
+
+    aplicarFiltros();
+    cerrarPanelFiltro();
+}
+
+function limpiarFiltrosAvanzados() {
+    document.getElementById("filtroProveedor").value = "";
+    document.getElementById("filtroChkEmision").checked = false;
+    document.getElementById("filtroChkLimite").checked = false;
+    document.getElementById("filtroFechaDesde").value = "";
+    document.getElementById("filtroFechaHasta").value = "";
+    document.getElementById("filtroMontoMin").value = "";
+    document.getElementById("filtroMontoMax").value = "";
+
+    filtrosAvanzados = {
+        proveedor: "",
+        usarEmision: false,
+        usarLimite: false,
+        fechaDesde: "",
+        fechaHasta: "",
+        montoMin: null,
+        montoMax: null,
+    };
+
+    aplicarFiltros();
 }
