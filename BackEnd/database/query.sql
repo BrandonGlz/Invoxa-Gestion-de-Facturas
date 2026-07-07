@@ -19,7 +19,7 @@ SELECT * FROM USUARIO;
 --Facturas 
 
 SELECT 
-    f.codigo AS "Factura",
+    f.num AS "Factura",
     p.nombre AS "Proveedor",
     f.fecha_emision AS "Fecha de emisión",
     f.total AS "Monto a pagar",
@@ -28,4 +28,4 @@ SELECT
 FROM FACTURA f
 INNER JOIN PROVEEDOR p ON f.proveedor = p.num
 INNER JOIN EDO_FACTURA e ON f.estado = e.codigo
-ORDER BY f.codigo;
+ORDER BY f.num;

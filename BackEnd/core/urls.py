@@ -4,7 +4,7 @@ from .views import KpiFacturasView, GraficaBarrasView, GraficaPastelView
 from .views import LoginView, RecuperarContraView
 from .views import ActualizarContraView
 from .views import FacturasView, ProveedoresListView
-from .views import SpFacturasView
+from .views import SpFacturasView, ConceptoView, FacturaConceptoView
 from .views import AutorizarFacturaView
 from .views import CargaFacturaXmlView
 
@@ -21,6 +21,8 @@ urlpatterns = [
     path('facturas/', FacturasView.as_view(), name='facturas'),
     path('proveedores/', ProveedoresListView.as_view(), name='proveedores-list'),
     path('facturas/insert/', SpFacturasView.as_view(), name='facturas-insert'),
+    path('facturas/conceptos/', ConceptoView.as_view(), name='facturas-concepto-insert'),
+    path('facturas/conceptos/asociar/', FacturaConceptoView.as_view(), name='facturas-concepto-asociar'),
     path('facturas/autorizar/', AutorizarFacturaView.as_view(), name='facturas-autorizar'),
     path('facturas/cargar-xml/', CargaFacturaXmlView.as_view(), name='facturas-cargar-xml'),
     path('', include(router.urls)),

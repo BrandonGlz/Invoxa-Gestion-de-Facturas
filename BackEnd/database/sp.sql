@@ -1,5 +1,11 @@
+-- p_uuid: identificador único de la factura. Para carga manual (esta vía) no
+-- proviene de un CFDI real; el servicio Python lo genera (uuid4) antes de
+-- llamar al procedimiento, ya que la columna factura.uuid es UNIQUE NOT NULL.
+-- precio_unitario/cantidad ya no se guardan en FACTURA: solo se usan aquí para
+-- calcular sub_total/iva/total; el detalle de línea se inserta aparte en
+-- FACTURA_CONCEPTO (ver SpFacturasService.insertar_factura_concepto).
 CREATE OR REPLACE PROCEDURE sp_insertar_factura(
-    p_descripcion      VARCHAR(50),
+    p_uuid             CHAR(36),
     p_fecha_emision    DATE,
     p_precio_unitario  DECIMAL(10,2),
     p_cantidad         INTEGER,
@@ -38,10 +44,10 @@ BEGIN
     v_total     := v_sub_total + v_iva;
 
     INSERT INTO factura (
-        descripcion, fecha_emision, precio_unitario, cantidad,
+        uuid, fecha_emision,
         total, sub_total, iva, limite_pago, estado, proveedor, comprobante
     ) VALUES (
-        p_descripcion, p_fecha_emision, p_precio_unitario, p_cantidad,
+        p_uuid, p_fecha_emision,
         v_total, v_sub_total, v_iva, p_limite_pago, p_estado, p_proveedor, p_comprobante
     )
     RETURNING num INTO p_num;

@@ -40,11 +40,16 @@ CREATE TABLE COMP_PAGO(
 );
 
 CREATE TABLE SUCURSAL(
-    codigo VARCHAR(3) PRIMARY KEY,
+    num SERIAL PRIMARY KEY,
     nombre VARCHAR(20) NOT NULL,
-    rfc CHAR(13) NOT NULL,
+    rfc CHAR(13) NULL,
     num_celular CHAR(10) NOT NULL,
     correo VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE CONCEPTO (
+    num SERIAL PRIMARY KEY,
+    descripcion VARCHAR(60) NOT NULL
 );
 
 -- CON LLAVES FORANEAS
@@ -63,14 +68,14 @@ CREATE TABLE USUARIO(
 
 CREATE TABLE PROVEEDOR(
     num SERIAL PRIMARY KEY,
-    nombre VARCHAR(20) NOT NULL,
+    nombre VARCHAR(50) NOT NULL,
     rfc CHAR(13) NOT NULL,
     usuario INT NOT NULL,
     estado VARCHAR(3) NOT NULL,
-    sucursal VARCHAR(3) NOT NULL,
+    sucursal INT NULL,
     FOREIGN KEY(usuario) REFERENCES USUARIO(num),
     FOREIGN KEY(estado) REFERENCES EDO_PROVEEDOR(codigo),
-    FOREIGN KEY(sucursal) REFERENCES SUCURSAL(codigo) 
+    FOREIGN KEY(sucursal) REFERENCES SUCURSAL(num) 
 );
 
 CREATE TABLE CONTACTO(
@@ -82,10 +87,8 @@ CREATE TABLE CONTACTO(
 
 CREATE TABLE FACTURA(
     num SERIAL PRIMARY KEY,
-    descripcion VARCHAR(50) NOT NULL,
+    uuid CHAR(36) UNIQUE NOT NULL,
     fecha_emision DATE NOT NULL,
-    precio_unitario DECIMAL(10,2) NOT NULL,
-    cantidad INT NOT NULL,
     total DECIMAL(10,2) NOT NULL,
     sub_total DECIMAL(10,2) NOT NULL,
     iva DECIMAL(10,2) NOT NULL,
@@ -96,8 +99,7 @@ CREATE TABLE FACTURA(
     factura_xml BYTEA NULL,
     comprobante INT NULL,
     FOREIGN KEY(estado) REFERENCES EDO_FACTURA(codigo),
-    FOREIGN KEY(proveedor) REFERENCES PROVEEDOR(num),
-    FOREIGN KEY(comprobante) REFERENCES COMP_PAGO(num)
+    FOREIGN KEY(proveedor) REFERENCES PROVEEDOR(num)
 );
 
 CREATE TABLE REPORTE(
@@ -124,4 +126,15 @@ CREATE TABLE REPORTE_FACTURA(
     PRIMARY KEY(reporte, factura),
     FOREIGN KEY(reporte) REFERENCES REPORTE(num),
     FOREIGN KEY(factura) REFERENCES FACTURA(num)
+);
+
+CREATE TABLE FACTURA_CONCEPTO (
+    num SERIAL PRIMARY KEY,
+    factura INT NOT NULL,
+    concepto INT NOT NULL,
+    cantidad INT NOT NULL,
+    precio_unitario DECIMAL(10,2) NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY(factura) REFERENCES FACTURA(num),
+    FOREIGN KEY(concepto) REFERENCES CONCEPTO(num)
 );

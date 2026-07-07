@@ -5,6 +5,8 @@ const URL_API_INSERT = "http://localhost:8000/api/facturas/insert/";
 const URL_API_UPDATE = "http://localhost:8000/api/facturas/autorizar/";
 const URL_API_PROVEEDORES = "http://localhost:8000/api/proveedores/";
 const URL_API_CARGAR_XML = URL_API + "cargar-xml/";
+const URL_API_CONCEPTO = URL_API + "conceptos/";
+const URL_API_FACTURA_CONCEPTO = URL_API + "conceptos/asociar/";
 
 // Íconos usados en los botones de acción de cada fila.
 // Agrupados en un solo objeto para no repetir RUTA_ICONOS una y otra vez.
@@ -309,11 +311,19 @@ function formatearFecha(fecha) {
 
 // Eventos
 
-function configurarEventos() {
-    document.getElementById("inputBusqueda").addEventListener("input", aplicarFiltros);
-    document.getElementById("selectEstados").addEventListener("change", aplicarFiltros);
+function obtenerElemento(id) {
+    const el = document.getElementById(id);
+    if (!el) {
+        console.warn(`No se encontró el elemento con id "${id}". Revisa el HTML.`);
+    }
+    return el;
+}
 
-    document.getElementById("facturasBody").addEventListener("click", (e) => {
+function configurarEventos() {
+    obtenerElemento("inputBusqueda")?.addEventListener("input", aplicarFiltros);
+    obtenerElemento("selectEstados")?.addEventListener("change", aplicarFiltros);
+
+    obtenerElemento("facturasBody")?.addEventListener("click", (e) => {
         const boton = e.target.closest(".invoxa-btn-accion");
         if (!boton || boton.disabled) return;
 
@@ -328,21 +338,21 @@ function configurarEventos() {
         }
     });
 
-    document.getElementById("btnAgregar").addEventListener("click", abrirModalCargarFactura);
-    document.getElementById("btnAgregarForm").addEventListener("click", abrirModalAgregarForm);
+    obtenerElemento("btnAgregar")?.addEventListener("click", abrirModalCargarFactura);
+    obtenerElemento("btnAgregarForm")?.addEventListener("click", abrirModalAgregarForm);
 
     // Panel de filtros
-    document.getElementById("btnFiltro").addEventListener("click", (e) => {
+    obtenerElemento("btnFiltro")?.addEventListener("click", (e) => {
         e.stopPropagation();
         togglePanelFiltro();
     });
-    document.getElementById("btnAplicarFiltro").addEventListener("click", aplicarFiltrosAvanzados);
-    document.getElementById("btnLimpiarFiltro").addEventListener("click", limpiarFiltrosAvanzados);
+    obtenerElemento("btnAplicarFiltro")?.addEventListener("click", aplicarFiltrosAvanzados);
+    obtenerElemento("btnLimpiarFiltro")?.addEventListener("click", limpiarFiltrosAvanzados);
 
     // Cerrar el panel al hacer click fuera de él
     document.addEventListener("click", (e) => {
         const panel = document.getElementById("filtroPanel");
-        if (!panel.classList.contains("invoxa-filtro-abierto")) return;
+        if (!panel || !panel.classList.contains("invoxa-filtro-abierto")) return;
         if (!e.target.closest(".invoxa-filtro-wrapper")) cerrarPanelFiltro();
     });
 

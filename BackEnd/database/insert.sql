@@ -1,3 +1,4 @@
+-- Active: 1783202345114@@127.0.0.1@5432@invoxa
 -- Estados
 INSERT INTO EDO_USUARIO (codigo, descripcion) VALUES 
 ('HAB', 'Habilitado'), 
@@ -32,12 +33,13 @@ INSERT INTO PERSONA (nombre_pila, prim_apell, seg_apell, correo) VALUES
 
 -- Comprobantes de pago
 INSERT INTO COMP_PAGO (fecha, monto_pagado, cuenta) VALUES 
-('2026-06-14', 3240, '1234567890123456');
+('2026-06-14', 3240, '1234567890123456'),
+('2026-06-20', 890.40, '6549873210987654');
 
--- Sucursales
-INSERT INTO SUCURSAL (codigo, nombre, rfc, num_celular, correo) VALUES 
-('FLO', 'Florido', 'FLO32139U0F', '6633332922', 'sucursal.flo@gmail.com'),
-('LAU', 'Laurel', 'LAU321903HF', '6633338976', 'sucursal.lau@gmail.com');
+-- Sucursales (sin columna codigo, esa no existe en la tabla)
+INSERT INTO SUCURSAL (nombre, rfc, num_celular, correo) VALUES 
+('Florido', 'FLO32139U0F', '6633332922', 'sucursal.flo@gmail.com'),
+('Laurel', 'LAU321903HF', '6633338976', 'sucursal.lau@gmail.com');
 
 -- Usuarios
 INSERT INTO USUARIO (nombre, contraseña, persona, estado, rol) VALUES 
@@ -47,33 +49,55 @@ INSERT INTO USUARIO (nombre, contraseña, persona, estado, rol) VALUES
 ('ADiaz', 'invoxa', 4, 'HAB', 'ADM'),
 ('EValdez', 'invoxa', 5, 'HAB', 'ADM');
 
+-- Conceptos (catálogo)
+INSERT INTO CONCEPTO (descripcion) VALUES
+('Mobiliario de oficina'),
+('Papeleria'),
+('Servicio de limpieza'),
+('Equipo de computo'),
+('Consultoria');
+
 -- Proveedores
 -- RFC coincide con el Emisor de los CFDI de prueba (FacturasPruebas/) para permitir la carga XML end-to-end.
 INSERT INTO PROVEEDOR (nombre, rfc, usuario, estado, sucursal) VALUES
-('Suministros Norte', 'SIN180203QX4', 2, 'HAB', 'FLO'),   -- A1001, A1002, A1001-duplicada
-('Papeleria Tijuana', 'PCT150612HT8', 2, 'HAB', 'LAU'),   -- B2050
-('Limpieza Profesional', 'SLP191105KM2', 2, 'HAB', 'FLO'); -- C305
+('Suministros Norte', 'SIN180203QX4', 2, 'HAB', 1),
+('Papeleria Tijuana', 'PCT150612HT8', 2, 'HAB', 2),
+('Limpieza Profesional', 'SLP191105KM2', 2, 'HAB', 1),
+('Tecnologia del Pacifico', 'TDP170822LR5', 2, 'HAB', 2);
 
 -- Contactos
 INSERT INTO CONTACTO (correo, proveedor) VALUES
 ('contacto.suministrosnorte@gmail.com', 1),
 ('ventas.papeleriatijuana@gmail.com', 2),
-('contacto.limpiezaprof@gmail.com', 3);
+('contacto.limpiezaprof@gmail.com', 3),
+('ventas.tecnopacifico@gmail.com', 4);
 
--- Facturas
-INSERT INTO FACTURA (descripcion, fecha_emision, precio_unitario, cantidad, total, sub_total, iva, limite_pago, estado, proveedor, factura_pdf, factura_xml, comprobante) VALUES 
-('Mesas de estaciones de trabajo', '2026-06-14', 200, 6, 1296, 1200, 0.08, '2026-06-28', 'REC', 1, NULL, NULL, NULL),
-('Mesa para reuniones', '2026-06-14', 1500, 2, 3240, 3000, 0.08, '2026-06-28', 'PAG', 2, NULL, NULL, 1);
+-- Facturas (solo datos generales, sin conceptos ni cantidades)
+INSERT INTO FACTURA (uuid, fecha_emision, total, sub_total, iva, limite_pago, estado, proveedor, factura_pdf, factura_xml, comprobante) VALUES 
+('a1e6f2b0-1234-4c5d-8e9f-000000000001', '2026-06-14', 3132.00, 2900.00, 232.00, '2026-06-28', 'REC', 1, NULL, NULL, NULL),
+('a1e6f2b0-1234-4c5d-8e9f-000000000002', '2026-06-14', 3240.00, 3000.00, 240.00, '2026-06-28', 'PAG', 2, NULL, NULL, 1),
+('a1e6f2b0-1234-4c5d-8e9f-000000000003', '2026-06-20', 890.40, 824.44, 65.96, '2026-07-04', 'AUT', 3, NULL, NULL, 2);
 
 -- Reportes
 INSERT INTO REPORTE (nombre, fecha, usuario) VALUES 
-('Reporte_prueba_2026', '2026-06-14', 1);
+('Reporte_prueba_2026', '2026-06-14', 1),
+('Reporte_junio_2026', '2026-06-30', 2);
 
 -- Relaciones muchos a muchos
 INSERT INTO FACTURA_PROVEEDOR (factura, proveedor) VALUES 
 (1, 1),
-(2, 2);
+(2, 2),
+(3, 3);
 
 INSERT INTO REPORTE_FACTURA (reporte, factura) VALUES 
 (1, 1), 
-(1, 2);
+(1, 2),
+(2, 3);
+
+INSERT INTO FACTURA_CONCEPTO (factura, concepto, cantidad, precio_unitario, subtotal) VALUES
+(1, 1, 6, 200.00, 1200.00),
+(1, 4, 2, 850.00, 1700.00),
+(2, 1, 2, 1500.00, 3000.00),
+(3, 3, 1, 500.00, 500.00),
+(3, 2, 4, 45.11, 180.44),
+(3, 5, 1, 144.00, 144.00);

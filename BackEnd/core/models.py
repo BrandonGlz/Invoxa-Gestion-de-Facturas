@@ -55,14 +55,22 @@ class CompPago(models.Model):
 
 
 class Sucursal(models.Model):
-    codigo = models.CharField(max_length=3, primary_key=True)
+    num = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=20)
-    rfc = models.CharField(max_length=13)
+    rfc = models.CharField(max_length=13, null=True, blank=True)
     num_celular = models.CharField(max_length=10, db_column='num_celular')
     correo = models.CharField(max_length=50)
 
     class Meta:
         db_table = 'sucursal'
+
+
+class Concepto(models.Model):
+    num = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=60)
+
+    class Meta:
+        db_table = 'concepto'
 
 
 class Usuario(models.Model):
@@ -79,11 +87,11 @@ class Usuario(models.Model):
 
 class Proveedor(models.Model):
     num = models.AutoField(primary_key=True)
-    nombre = models.CharField(max_length=20)
+    nombre = models.CharField(max_length=50)
     rfc = models.CharField(max_length=13)
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, db_column='usuario')
     estado = models.ForeignKey(EdoProveedor, on_delete=models.CASCADE, db_column='estado')
-    sucursal = models.ForeignKey(Sucursal, on_delete=models.CASCADE, db_column='sucursal')
+    sucursal = models.ForeignKey(Sucursal, on_delete=models.CASCADE, null=True, blank=True, db_column='sucursal')
 
     class Meta:
         db_table = 'proveedor'
@@ -100,10 +108,8 @@ class Contacto(models.Model):
 
 class Factura(models.Model):
     num = models.AutoField(primary_key=True)
-    descripcion = models.CharField(max_length=50)
+    uuid = models.CharField(max_length=36, unique=True)
     fecha_emision = models.DateField(db_column='fecha_emision')
-    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2, db_column='precio_unitario')
-    cantidad = models.IntegerField()
     total = models.DecimalField(max_digits=10, decimal_places=2)
     sub_total = models.DecimalField(max_digits=10, decimal_places=2, db_column='sub_total')
     iva = models.DecimalField(max_digits=10, decimal_places=2)
@@ -144,3 +150,15 @@ class ReporteFactura(models.Model):
     class Meta:
         db_table = 'reporte_factura'
         unique_together = (('reporte', 'factura'),)
+
+
+class FacturaConcepto(models.Model):
+    num = models.AutoField(primary_key=True)
+    factura = models.ForeignKey(Factura, on_delete=models.CASCADE, db_column='factura')
+    concepto = models.ForeignKey(Concepto, on_delete=models.CASCADE, db_column='concepto')
+    cantidad = models.IntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2, db_column='precio_unitario')
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        db_table = 'factura_concepto'
