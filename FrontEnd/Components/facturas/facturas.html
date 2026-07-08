@@ -1,9 +1,65 @@
 <link rel="stylesheet" href="/Invoxa/FrontEnd/Components/facturas/Styles/facturas.css">
 
 <div class="invoxa-facturas-toolbar">
-    <button class="invoxa-btn-filtro">
-        <img src="/Invoxa/FrontEnd/Api/content/facturas/filtro.png" alt="Filtro">
-    </button>
+    <div class="invoxa-filtro-wrapper">
+        <button class="invoxa-btn-filtro" id="btnFiltro" type="button">
+            <img src="/Invoxa/FrontEnd/Api/content/facturas/filtro.png" alt="Filtro">
+        </button>
+
+        <div class="invoxa-filtro-panel" id="filtroPanel">
+            <div class="invoxa-filtro-seccion">
+                <label class="invoxa-filtro-label">Filtrar por proveedor</label>
+                <select class="invoxa-filtro-select" id="filtroProveedor">
+                    <option value="">Selecciona un proveedor</option>
+                </select>
+            </div>
+
+            <div class="invoxa-filtro-seccion">
+                <label class="invoxa-filtro-label">Filtrar por fecha</label>
+                <div class="invoxa-filtro-checks">
+                    <label class="invoxa-filtro-check">
+                        <input type="checkbox" id="filtroChkEmision">
+                        <span>Fecha de emisión</span>
+                    </label>
+                    <label class="invoxa-filtro-check">
+                        <input type="checkbox" id="filtroChkLimite">
+                        <span>Límite de pago</span>
+                    </label>
+                </div>
+                <div class="invoxa-filtro-caja">
+                    <div class="invoxa-filtro-rango">
+                        <div class="invoxa-filtro-campo">
+                            <label>Desde</label>
+                            <input type="date" id="filtroFechaDesde">
+                        </div>
+                        <div class="invoxa-filtro-campo">
+                            <label>Hasta</label>
+                            <input type="date" id="filtroFechaHasta">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="invoxa-filtro-seccion">
+                <label class="invoxa-filtro-label">Filtrar por monto</label>
+                <div class="invoxa-filtro-rango">
+                    <div class="invoxa-filtro-campo">
+                        <label>Mínimo</label>
+                        <input type="number" id="filtroMontoMin" step="0.01" min="0" placeholder="Ej. 1000.00">
+                    </div>
+                    <div class="invoxa-filtro-campo">
+                        <label>Máximo</label>
+                        <input type="number" id="filtroMontoMax" step="0.01" min="0" placeholder="Ej. 5000.00">
+                    </div>
+                </div>
+            </div>
+
+            <div class="invoxa-filtro-acciones">
+                <button type="button" class="invoxa-filtro-limpiar" id="btnLimpiarFiltro">Limpiar</button>
+                <button type="button" class="invoxa-filtro-aplicar" id="btnAplicarFiltro">Aplicar</button>
+            </div>
+        </div>
+    </div>
 
     <div class="invoxa-caja-busqueda">
         <img src="/Invoxa/FrontEnd/Api/content/facturas/busqueda.png" alt="Buscar">
