@@ -1,212 +1,10 @@
-/* Barra de arriba */
+/* Barra de arriba — card styles vienen de .invoxa-card en StyleGeneral.css */
 .invoxa-facturas-toolbar {
     display: flex;
     align-items: center;
     gap: 16px;
-    background: #ffffff;
     padding: 16px 20px;
-    border-radius: 12px;
-    border: 1px solid #e6e9ef;
-    box-shadow: 0 6px 18px rgba(0, 34, 68, 0.10);
     margin-bottom: 20px;
-}
-
-.invoxa-btn-filtro {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    border: 1px solid #e6e9ef;
-    background: #f7f8fb;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.invoxa-btn-filtro img {
-    width: 18px;
-    height: 18px;
-    object-fit: contain;
-}
-
-/* ---- Panel de filtros ---- */
-
-.invoxa-filtro-wrapper {
-    position: relative;
-    flex-shrink: 0;
-}
-
-.invoxa-filtro-panel {
-    display: none;
-    position: absolute;
-    top: calc(100% + 12px);
-    left: 0;
-    width: 380px;
-    background: #ffffff;
-    border: 1px solid #eceef3;
-    border-radius: 16px;
-    padding: 22px;
-    box-shadow: 0 18px 45px rgba(0, 34, 68, 0.18);
-    z-index: 900;
-}
-
-.invoxa-filtro-panel.invoxa-filtro-abierto {
-    display: block;
-}
-
-.invoxa-filtro-seccion {
-    margin-bottom: 18px;
-}
-
-.invoxa-filtro-label {
-    display: block;
-    font-size: 14px;
-    font-weight: 700;
-    color: #002244;
-    margin-bottom: 10px;
-}
-
-.invoxa-filtro-select {
-    width: 100%;
-    padding: 12px 14px;
-    border: 1px solid #d7dbe4;
-    border-radius: 10px;
-    font-size: 14px;
-    color: #1c2b45;
-    background: #ffffff;
-    cursor: pointer;
-    outline: none;
-}
-
-.invoxa-filtro-checks {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 14px;
-}
-
-.invoxa-filtro-check {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border: 1px solid #d7dbe4;
-    border-radius: 10px;
-    padding: 12px 14px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #1c2b45;
-    cursor: pointer;
-}
-
-.invoxa-filtro-check input {
-    width: 16px;
-    height: 16px;
-    accent-color: #002244;
-    cursor: pointer;
-}
-
-.invoxa-filtro-caja {
-    border: 1px solid #eceef3;
-    border-radius: 12px;
-    padding: 14px;
-}
-
-.invoxa-filtro-rango {
-    display: flex;
-    gap: 12px;
-}
-
-.invoxa-filtro-campo {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.invoxa-filtro-campo label {
-    font-size: 13px;
-    font-weight: 600;
-    color: #4a5064;
-}
-
-.invoxa-filtro-campo input {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid #d7dbe4;
-    border-radius: 10px;
-    font-size: 14px;
-    color: #1c2b45;
-    background: #ffffff;
-    outline: none;
-}
-
-.invoxa-filtro-campo input:focus,
-.invoxa-filtro-select:focus {
-    border-color: #002244;
-}
-
-.invoxa-filtro-acciones {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 18px;
-    margin-top: 4px;
-}
-
-.invoxa-filtro-limpiar {
-    background: none;
-    border: none;
-    color: #4a5064;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.invoxa-filtro-limpiar:hover {
-    color: #002244;
-}
-
-.invoxa-filtro-aplicar {
-    background: #002244;
-    color: #ffffff;
-    border: none;
-    border-radius: 999px;
-    padding: 11px 30px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.invoxa-filtro-aplicar:hover {
-    background: #001a34;
-}
-
-.invoxa-caja-busqueda {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 280px;
-    background: #f7f8fb;
-    border: 1px solid #e6e9ef;
-    border-radius: 10px;
-    padding: 10px 14px;
-}
-
-.invoxa-caja-busqueda img {
-    width: 16px;
-    height: 16px;
-    opacity: 0.6;
-}
-
-.invoxa-caja-busqueda input {
-    border: none;
-    background: transparent;
-    outline: none;
-    width: 100%;
-    font-size: 14px;
-    color: #1c2b45;
 }
 
 .invoxa-select-estados {
@@ -221,45 +19,27 @@
     outline: none;
 }
 
-.invoxa-btn-agregar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: #C4B097;
-    color: #ffffff;
-    border: 2px solid #A89276;
-    border-radius: 10px;
-    padding: 10px 18px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
 .invoxa-btn-agregar img {
     width: 14px;
     height: 14px;
 }
 
-/* Div de fondo */
+/* Div de fondo — card styles vienen de .invoxa-card en StyleGeneral.css */
 .invoxa-facturas-fondo {
     width: 100%;
     height: calc(100vh - 220px);
-    min-height: 500px;
-    background: #ffffff;
-    border-radius: 12px;
+    min-height: 300px;
     padding: 25px;
-    box-shadow: 0 6px 18px rgba(0, 34, 68, 0.10);
-    box-sizing: border-box;
-    overflow-y: auto;
+    overflow: hidden;
 }
 
-/* Silueta de la tabla */
+/* Silueta de la tabla — ocupa todo el fondo y hace scroll internamente */
 .invoxa-facturas-silueta {
     height: 100%;
     border: 2px solid #e5e5e5;
     border-radius: 10px;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 .invoxa-facturas-tabla {
@@ -268,8 +48,11 @@
 }
 
 .invoxa-facturas-tabla thead tr {
-    background: #002244;
-    color: #ffffff;
+    background: var(--azul-primario);
+    color: var(--color-blanco);
+    position: sticky;
+    top: 0;
+    z-index: 1;
 }
 
 .invoxa-facturas-tabla th {
@@ -306,7 +89,7 @@
 
 .invoxa-facturas-tabla td:first-child {
     font-weight: 600;
-    color: #002244;
+    color: var(--azul-primario);
 }
 
 /* ---- Badges de estado (píldoras de color) ---- */
@@ -353,94 +136,15 @@
     color: #c0392b;
 }
 
-/* ---- Botones de acción por fila ---- */
-/* Todos los íconos van dentro de un contenedor beige redondeado */
-.invoxa-acciones-celda {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    background: #ece4d7;
-    border-radius: 10px;
-    padding: 5px 8px;
-}
-
-.invoxa-btn-accion {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    padding: 0;
-    transition: background 0.15s ease;
-}
-
-.invoxa-btn-accion:hover {
-    background: rgba(0, 34, 68, 0.10);
-}
-
-.invoxa-btn-accion img {
-    width: 24px;
-    height: 24px;
-    object-fit: contain;
-}
-
-.invoxa-btn-accion.deshabilitado {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
+/* .invoxa-acciones-celda / .invoxa-btn-accion → StyleGeneral.css */
 
 /* ---- Modal para cargar factura (XML/PDF) ---- */
-
-.invoxa-modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(30, 34, 45, 0.55);
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-}
-
-.invoxa-modal-overlay.invoxa-modal-abierto {
-    display: flex;
-}
-
-.invoxa-modal-card {
-    position: relative;
-    background: #ffffff;
-    border-radius: 16px;
-    padding: 32px;
-    width: 100%;
-    max-width: 560px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-}
-
-.invoxa-modal-cerrar {
-    position: absolute;
-    top: 12px;
-    right: 16px;
-    background: none;
-    border: none;
-    font-size: 22px;
-    line-height: 1;
-    color: #8a8f9b;
-    cursor: pointer;
-}
-
-.invoxa-modal-cerrar:hover {
-    color: #1e2b4d;
-}
 
 .invoxa-modal-titulo-btn {
     display: block;
     margin: 0 auto 24px auto;
     background: #14213d;
-    color: #ffffff;
+    color: var(--color-blanco);
     border: none;
     border-radius: 10px;
     padding: 12px 24px;
@@ -482,6 +186,267 @@
     color: #14213d;
 }
 
+/* ---- Modal de detalle de factura ---- */
+
+.invoxa-modal-card-detalle {
+    max-width: 860px;
+}
+
+.invoxa-det-cuerpo {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 20px;
+    align-items: start;
+}
+
+.invoxa-det-izq {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+}
+
+/* Tarjetas Emisor / Receptor */
+.invoxa-det-partes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.invoxa-det-parte {
+    display: flex;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #e6e9ef;
+    border-radius: 12px;
+    background: var(--color-blanco);
+}
+
+.invoxa-det-parte-icono {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.invoxa-det-parte-icono--emisor {
+    background: #f3ecfb;
+    color: #8a5cc0;
+}
+
+.invoxa-det-parte-icono--receptor {
+    background: #eaf2fb;
+    color: #2f6fb0;
+}
+
+.invoxa-det-parte-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.invoxa-det-parte-titulo {
+    font-size: 13px;
+    font-weight: 600;
+    color: #8a8f9b;
+}
+
+.invoxa-det-parte-info strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: #14213d;
+    word-break: break-word;
+}
+
+.invoxa-det-parte-dato {
+    font-size: 12px;
+    color: #9aa0ad;
+    word-break: break-word;
+}
+
+/* Tabla de conceptos */
+.invoxa-det-conceptos {
+    border: 1px solid #e6e9ef;
+    border-radius: 12px;
+    overflow: hidden;
+    min-height: 200px;
+}
+
+.invoxa-det-conceptos-tabla {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.invoxa-det-conceptos-tabla thead tr {
+    background: var(--azul-primario);
+    color: var(--color-blanco);
+}
+
+.invoxa-det-conceptos-tabla th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.invoxa-det-conceptos-tabla td {
+    padding: 14px 16px;
+    font-size: 13px;
+    color: #1c2b45;
+}
+
+.invoxa-det-conceptos-tabla tbody tr:first-child td {
+    padding-top: 18px;
+}
+
+.invoxa-det-col-num {
+    text-align: right;
+}
+
+/* Columna derecha: total + archivos */
+.invoxa-det-der {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.invoxa-det-total {
+    background: var(--azul-primario);
+    color: var(--color-blanco);
+    border-radius: 12px;
+    padding: 18px 20px;
+}
+
+.invoxa-det-total-label {
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0.85;
+}
+
+.invoxa-det-total-monto {
+    display: block;
+    font-size: 24px;
+    font-weight: 700;
+    margin: 4px 0 16px;
+}
+
+.invoxa-det-total-desglose {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    padding-top: 14px;
+}
+
+.invoxa-det-total-linea {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+}
+
+.invoxa-det-total-linea span:first-child {
+    opacity: 0.8;
+}
+
+.invoxa-det-total-linea span:last-child {
+    font-weight: 600;
+}
+
+/* Archivos cargados */
+.invoxa-det-archivos {
+    text-align: center;
+}
+
+.invoxa-det-archivos-titulo {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: #8a8f9b;
+    margin-bottom: 14px;
+}
+
+.invoxa-det-archivos-lista {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+}
+
+.invoxa-det-archivo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.invoxa-det-archivo-icono {
+    width: 68px;
+    height: 68px;
+    border: 1px solid #e6e9ef;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.invoxa-det-archivo-icono--pdf {
+    color: #c0392b;
+}
+
+.invoxa-det-archivo-icono--xml {
+    color: #1f8a48;
+}
+
+.invoxa-det-archivo-nombre {
+    font-size: 12px;
+    font-weight: 600;
+    color: #8a8f9b;
+    letter-spacing: 0.4px;
+}
+
+.invoxa-det-archivos-vacio {
+    display: block;
+    font-size: 13px;
+    color: #9aa0ad;
+}
+
+/* Acciones */
+.invoxa-det-acciones {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 22px;
+}
+
+.invoxa-det-regresar {
+    background: none;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    color: #8a8f9b;
+    cursor: pointer;
+    padding: 8px 12px;
+}
+
+.invoxa-det-regresar:hover {
+    color: var(--azul-primario);
+}
+
+/* Responsivo: apilar columnas en pantallas angostas */
+@media (max-width: 720px) {
+    .invoxa-det-cuerpo {
+        grid-template-columns: 1fr;
+    }
+
+    .invoxa-det-partes {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ---- Modal de formulario para agregar factura ---- */
 
 .invoxa-modal-card-form {
@@ -498,16 +463,9 @@
     text-align: center;
 }
 
-.invoxa-form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-
+/* Layout de .invoxa-form-campo viene de .invoxa-campo (StyleGeneral.css).
+   En el HTML usar: class="invoxa-campo invoxa-form-campo" */
 .invoxa-form-campo {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
     font-size: 13px;
     font-weight: 600;
     color: #4a5064;
@@ -527,7 +485,7 @@
 .invoxa-form-campo select:focus {
     outline: none;
     border-color: #14213d;
-    background: #ffffff;
+    background: var(--color-blanco);
 }
 
 .invoxa-form-calculados {
@@ -565,19 +523,9 @@
     margin-top: 24px;
 }
 
-.invoxa-btn-cancelar {
-    background: #eef1f8;
-    color: #4a5064;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
 .invoxa-btn-guardar {
     background: #14213d;
-    color: #ffffff;
+    color: var(--color-blanco);
     border: none;
     border-radius: 8px;
     padding: 10px 24px;

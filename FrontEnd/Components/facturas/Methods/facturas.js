@@ -7,6 +7,8 @@ const URL_API_PROVEEDORES = "http://localhost:8000/api/proveedores/";
 const URL_API_CARGAR_XML = URL_API + "cargar-xml/";
 const URL_API_CONCEPTO = URL_API + "conceptos/";
 const URL_API_FACTURA_CONCEPTO = URL_API + "conceptos/asociar/";
+const URL_API_DESCARGAR_XML = (num) => `http://localhost:8000/api/facturas/${num}/descargar-xml/`;
+const URL_API_DETALLE = (num) => `${URL_API}${num}/`;
 
 // Íconos usados en los botones de acción de cada fila.
 // Agrupados en un solo objeto para no repetir RUTA_ICONOS una y otra vez.
@@ -162,6 +164,34 @@ async function autorizarFactura(numFactura) {
     } catch (error) {
         console.error("Error al autorizar factura:", error);
         alert("No se pudo autorizar la factura: " + error.message);
+    }
+}
+
+async function descargarXml(numFactura) {
+    try {
+        const respuesta = await fetch(URL_API_DESCARGAR_XML(numFactura));
+
+        if (respuesta.status === 404) {
+            const datos = await respuesta.json();
+            alert(datos.error || "Esta factura no tiene XML disponible.");
+            return;
+        }
+
+        if (!respuesta.ok) {
+            alert("No se pudo descargar el XML. Error: " + respuesta.status);
+            return;
+        }
+
+        const blob = await respuesta.blob();
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement("a");
+        enlace.href = url;
+        enlace.download = `factura_${numFactura}.xml`;
+        enlace.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error("Error al descargar XML:", error);
+        alert("No se pudo descargar el XML: " + error.message);
     }
 }
 
@@ -332,8 +362,11 @@ function configurarEventos() {
 
         if (accion === "autorizar") {
             autorizarFactura(codigo);
+        } else if (accion === "descargar") {
+            descargarXml(codigo);
+        } else if (accion === "ver") {
+            abrirModalVerFactura(codigo);
         } else {
-            // Acciones "ver" y "descargar" todavía no están conectadas a nada real.
             console.log("Acción:", accion, "Factura:", codigo);
         }
     });
@@ -358,6 +391,99 @@ function configurarEventos() {
 
     configurarModalCargarFactura();
     configurarModalAgregarForm();
+    configurarModalVerFactura();
+}
+
+// Modal: ver detalle de una factura
+
+// Formatea un número como moneda con separador de miles: 12450 -> "$12,450.00"
+function formatearMoneda(valor) {
+    return "$" + Number(valor || 0).toLocaleString("es-MX", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
+// Pinta los renglones de conceptos de la factura en la tabla del modal de detalle.
+// Recibe la lista de conceptos que devuelve el endpoint de detalle
+// (GET /api/facturas/<num>/), cada uno con cantidad/descripcion/precioUnitario/importe.
+function pintarConceptos(conceptos) {
+    const cuerpo = document.getElementById("detConceptosBody");
+    cuerpo.replaceChildren();
+
+    conceptos.forEach(concepto => {
+        const fila = document.createElement("tr");
+
+        const agregarCelda = (texto, esNumero = false) => {
+            const celda = document.createElement("td");
+            if (esNumero) celda.className = "invoxa-det-col-num";
+            celda.textContent = texto;
+            fila.appendChild(celda);
+        };
+
+        agregarCelda(concepto.cantidad);
+        agregarCelda(concepto.descripcion);
+        agregarCelda(formatearMoneda(concepto.precioUnitario), true);
+        agregarCelda(formatearMoneda(concepto.importe), true);
+
+        cuerpo.appendChild(fila);
+    });
+}
+
+async function abrirModalVerFactura(codigo) {
+    let detalle;
+    try {
+        detalle = await peticionJson(URL_API_DETALLE(codigo));
+    } catch (error) {
+        console.error("Error al cargar el detalle de la factura:", error);
+        alert("No se pudo cargar el detalle de la factura: " + error.message);
+        return;
+    }
+
+    // Emisor: datos reales del proveedor. El correo puede venir vacío
+    // (un proveedor puede no tener contacto registrado).
+    document.getElementById("detEmisorNombre").textContent = detalle.emisor_nombre || "—";
+    document.getElementById("detEmisorRfc").textContent = detalle.emisor_rfc ? "RFC: " + detalle.emisor_rfc : "";
+    document.getElementById("detEmisorCorreo").textContent = detalle.emisor_correo || "";
+
+    // Receptor: la BD no lo almacena, se muestra vacío.
+    document.getElementById("detReceptorNombre").textContent = "";
+    document.getElementById("detReceptorRfc").textContent = "";
+    document.getElementById("detReceptorCorreo").textContent = "";
+
+    // Montos reales de la factura (tabla FACTURA).
+    document.getElementById("detTotal").textContent = formatearMoneda(detalle.total);
+    document.getElementById("detSubtotal").textContent = formatearMoneda(detalle.sub_total);
+    document.getElementById("detIva").textContent = formatearMoneda(detalle.iva);
+
+    pintarConceptos((detalle.conceptos || []).map(concepto => ({
+        cantidad: concepto.cantidad,
+        descripcion: concepto.descripcion,
+        precioUnitario: concepto.precio_unitario,
+        importe: concepto.importe,
+    })));
+
+    // Archivos: cada uno se muestra solo si la factura realmente lo tiene.
+    document.getElementById("detArchivoPdf").style.display = detalle.tiene_pdf ? "" : "none";
+    document.getElementById("detArchivoXml").style.display = detalle.tiene_xml ? "" : "none";
+    document.getElementById("detArchivosVacio").hidden = detalle.tiene_pdf || detalle.tiene_xml;
+
+    document.getElementById("modalVerFactura").classList.add("invoxa-modal-abierto");
+}
+
+function cerrarModalVerFactura() {
+    document.getElementById("modalVerFactura").classList.remove("invoxa-modal-abierto");
+}
+
+function configurarModalVerFactura() {
+    const overlay = document.getElementById("modalVerFactura");
+
+    document.getElementById("btnCerrarModalVer").addEventListener("click", cerrarModalVerFactura);
+    document.getElementById("btnRegresarVer").addEventListener("click", cerrarModalVerFactura);
+
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) cerrarModalVerFactura();
+    });
 }
 
 // Modal: cargar factura por archivo (XML/PDF)

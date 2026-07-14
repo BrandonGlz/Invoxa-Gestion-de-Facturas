@@ -18,7 +18,19 @@ export async function Componentes(opciones) {
         });
         
         const html = await respuesta.text();
-        document.getElementById(opciones.parent).innerHTML = html;
+        const contenedor = document.getElementById(opciones.parent);
+        contenedor.innerHTML = html;
+
+        // Mover los links de CSS al <head> con cache-busting para que
+        // siempre se cargue la versión más reciente del archivo
+        contenedor.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+            const href = link.getAttribute('href').split('?')[0];
+            link.remove();
+            const nuevoLink = document.createElement('link');
+            nuevoLink.rel = 'stylesheet';
+            nuevoLink.href = href + '?v=' + ahora.getTime();
+            document.head.appendChild(nuevoLink);
+        });
 
         import(urlModulo)
             .then(modulo => {
