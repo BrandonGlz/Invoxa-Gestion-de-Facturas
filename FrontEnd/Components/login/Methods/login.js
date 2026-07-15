@@ -19,9 +19,9 @@ const procesarAutenticacion = async (usuario, password) => {
 
         const respuesta = await peticion.json();
 
-        // El service devuelve [{ num: 1 }] si es válido, [] si no
+        // El service devuelve [{ num, usuario, nombre_pila, prim_apell, seg_apell, correo, rol }] si es válido, [] si no
         if (respuesta.length > 0 && respuesta[0].num) {
-            sessionStorage.setItem('invoxa_session', respuesta[0].num);
+            sessionStorage.setItem('invoxa_session', JSON.stringify(respuesta[0]));
             window.location.replace('/Invoxa/FrontEnd/index.html');
         } else {
             if (contenedorError) {

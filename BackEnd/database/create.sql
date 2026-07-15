@@ -107,6 +107,19 @@ CREATE TABLE REPORTE(
     nombre VARCHAR(30) NOT NULL,
     fecha DATE NOT NULL,
     usuario INT NOT NULL,
+    reporte_xlsx BYTEA NULL,
+    FOREIGN KEY(usuario) REFERENCES USUARIO(num)
+);
+
+CREATE TABLE PROGRAMACION_REPORTE(
+    num SERIAL PRIMARY KEY,
+    frecuencia VARCHAR(10) NOT NULL,
+    dia_semana VARCHAR(10) NULL,
+    hora TIME NOT NULL,
+    alcance VARCHAR(10) NOT NULL,
+    usuario INT NOT NULL,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    ultima_ejecucion DATE NULL,
     FOREIGN KEY(usuario) REFERENCES USUARIO(num)
 );
 
@@ -126,6 +139,14 @@ CREATE TABLE REPORTE_FACTURA(
     PRIMARY KEY(reporte, factura),
     FOREIGN KEY(reporte) REFERENCES REPORTE(num),
     FOREIGN KEY(factura) REFERENCES FACTURA(num)
+);
+
+CREATE TABLE PROGRAMACION_REPORTE_PROVEEDOR(
+    programacion INT,
+    proveedor INT,
+    PRIMARY KEY(programacion, proveedor),
+    FOREIGN KEY(programacion) REFERENCES PROGRAMACION_REPORTE(num),
+    FOREIGN KEY(proveedor) REFERENCES PROVEEDOR(num)
 );
 
 CREATE TABLE FACTURA_CONCEPTO (

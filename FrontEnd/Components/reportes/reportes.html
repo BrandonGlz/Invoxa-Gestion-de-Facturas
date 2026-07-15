@@ -1,1 +1,270 @@
-Reportes
+<link rel="stylesheet" href="/Invoxa/FrontEnd/Components/reportes/Styles/reportes.css">
+
+<div class="invoxa-card invoxa-reportes-toolbar">
+    <button id="btnConfig" class="invoxa-btn-filtro" type="button" title="Configuración" aria-label="Configuración">
+        <img src="/Invoxa/FrontEnd/Api/content/reportes/configuracion.png" alt="Configuración">
+    </button>
+
+    <button id="btnGenerar" class="invoxa-btn invoxa-btn-agregar invoxa-btn-pill">
+        <img src="/Invoxa/FrontEnd/Api/content/reportes/agregar.png" alt="Generar">
+        Generar
+    </button>
+</div>
+
+<div class="invoxa-card invoxa-reportes-contenido">
+
+    <div class="invoxa-kpi-fila invoxa-reportes-kpis">
+        <div class="invoxa-kpi-card invoxa-kpi-cafe">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Total de reportes</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/reportes/totalReportes.png" alt="Total de reportes">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiTotalReportes">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-azul">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Total de facturas</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/reportes/totalFacturas.png" alt="Total de facturas">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiTotalFacturas">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-gris">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Total de proveedores</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/reportes/totalProveedores.png" alt="Total de proveedores">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiTotalProveedores">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-morado">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Dinero invertido</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/reportes/dineroInvertido.png" alt="Dinero invertido">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiDineroInvertido">--</p>
+        </div>
+    </div>
+
+    <div class="invoxa-tabla-silueta invoxa-reportes-tabla-silueta">
+        <table class="invoxa-tabla">
+            <thead>
+                <tr>
+                    <th>Nombre de reporte</th>
+                    <th>Proveedores</th>
+                    <th>Fecha de generación</th>
+                    <th>Monto total</th>
+                    <th>Facturas</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="reportesTableBody">
+                <tr class="invoxa-tabla-vacio">
+                    <td colspan="6">Cargando reportes…</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- Modal de configuración de generación automática (nivel sistema) -->
+<div class="invoxa-modal-overlay" id="configModalOverlay">
+    <div class="invoxa-modal-card invoxa-reportes-modal">
+        <button class="invoxa-modal-cerrar" id="configCerrar" aria-label="Cerrar">&times;</button>
+
+        <h2 class="invoxa-form-titulo">Generación de reporte</h2>
+        <p class="invoxa-reportes-modal-subtitulo">Aplica a nivel sistema, para todos los usuarios.</p>
+
+        <div class="invoxa-reportes-resumen invoxa-reportes-oculto" id="configResumen">
+            <div class="invoxa-reportes-resumen-detalle" id="configResumenTexto"></div>
+            <div class="invoxa-form-acciones">
+                <button type="button" class="invoxa-btn invoxa-btn-primary" id="configEditarProgramacion">Editar</button>
+            </div>
+        </div>
+
+        <div id="configCamposProgramacion">
+            <div class="invoxa-campo">
+                <span>Tipo de generación</span>
+                <div class="invoxa-filtro-checks">
+                    <label class="invoxa-filtro-check">
+                        <input type="checkbox" id="configChkDiariaSemanal">
+                        <span>Diaria o semanal</span>
+                    </label>
+                    <label class="invoxa-filtro-check">
+                        <input type="checkbox" id="configChkMensual">
+                        <span>Mensual</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="invoxa-form-grid invoxa-reportes-oculto" id="configFilaFrecuencia">
+                <label class="invoxa-campo">
+                    <span>Frecuencia</span>
+                    <select id="configFrecuencia" class="invoxa-input">
+                        <option value="diaria">Diaria</option>
+                        <option value="semanal">Semanal</option>
+                    </select>
+                </label>
+                <label class="invoxa-campo">
+                    <span>Hora de generación</span>
+                    <div class="invoxa-reportes-hora">
+                        <select id="configHoraH" class="invoxa-input"></select>
+                        <select id="configHoraM" class="invoxa-input"></select>
+                        <select id="configHoraAmPm" class="invoxa-input">
+                            <option value="AM">AM</option>
+                            <option value="PM">PM</option>
+                        </select>
+                    </div>
+                </label>
+            </div>
+
+            <div class="invoxa-form-grid invoxa-reportes-oculto" id="configFilaDia">
+                <label class="invoxa-campo">
+                    <span>Día de ejecución</span>
+                    <select id="configDiaEjecucion" class="invoxa-input"></select>
+                </label>
+            </div>
+
+            <div class="invoxa-form-grid invoxa-reportes-oculto" id="configFilaMensual">
+                <label class="invoxa-campo">
+                    <span>Desde (día / mes)</span>
+                    <div class="invoxa-reportes-fecha-corta">
+                        <select id="configDesdeDia" class="invoxa-input"></select>
+                        <select id="configDesdeMes" class="invoxa-input"></select>
+                    </div>
+                </label>
+                <label class="invoxa-campo">
+                    <span>Hasta (día / mes)</span>
+                    <div class="invoxa-reportes-fecha-corta">
+                        <select id="configHastaDia" class="invoxa-input"></select>
+                        <select id="configHastaMes" class="invoxa-input"></select>
+                    </div>
+                </label>
+            </div>
+
+            <div class="invoxa-campo invoxa-reportes-proveedores-campo">
+                <span>Proveedores</span>
+                <div class="invoxa-reportes-proveedores-box">
+                    <label class="invoxa-reportes-proveedor-check invoxa-reportes-proveedor-check--master">
+                        <input type="checkbox" id="configTodosProveedores" checked>
+                        Todos los proveedores
+                    </label>
+                    <div id="configProveedoresLista" class="invoxa-reportes-proveedores-lista">
+                        <!-- checkboxes de proveedores individuales, llenados por JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="invoxa-form-acciones">
+                <button type="button" class="invoxa-btn invoxa-btn-secondary" id="configCancelar">Cancelar</button>
+                <button type="button" class="invoxa-btn invoxa-btn-primary" id="configGuardar">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para generar un reporte a nivel de sesión (solo para este usuario) -->
+<div class="invoxa-modal-overlay" id="generarModalOverlay">
+    <div class="invoxa-modal-card invoxa-reportes-modal">
+        <button class="invoxa-modal-cerrar" id="generarCerrar" aria-label="Cerrar">&times;</button>
+
+        <h2 class="invoxa-form-titulo">Generar reporte</h2>
+        <p class="invoxa-reportes-modal-subtitulo">Aplica solo a tu usuario.</p>
+
+        <div class="invoxa-reportes-resumen invoxa-reportes-oculto" id="generarResumen">
+            <div class="invoxa-reportes-resumen-detalle" id="generarResumenTexto"></div>
+            <div class="invoxa-form-acciones">
+                <button type="button" class="invoxa-btn invoxa-btn-primary" id="generarEditarProgramacion">Editar</button>
+            </div>
+        </div>
+
+        <div id="generarCamposProgramacion">
+            <div class="invoxa-campo">
+                <span>Tipo de generación</span>
+                <div class="invoxa-filtro-checks">
+                    <label class="invoxa-filtro-check">
+                        <input type="checkbox" id="generarChkDiariaSemanal">
+                        <span>Diaria o semanal</span>
+                    </label>
+                    <label class="invoxa-filtro-check">
+                        <input type="checkbox" id="generarChkMensual">
+                        <span>Mensual</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="invoxa-form-grid invoxa-reportes-oculto" id="generarFilaFrecuencia">
+                <label class="invoxa-campo">
+                    <span>Frecuencia</span>
+                    <select id="generarFrecuencia" class="invoxa-input">
+                        <option value="diaria">Diaria</option>
+                        <option value="semanal">Semanal</option>
+                    </select>
+                </label>
+                <label class="invoxa-campo">
+                    <span>Hora de generación</span>
+                    <div class="invoxa-reportes-hora">
+                        <select id="generarHoraH" class="invoxa-input"></select>
+                        <select id="generarHoraM" class="invoxa-input"></select>
+                        <select id="generarHoraAmPm" class="invoxa-input">
+                            <option value="AM">AM</option>
+                            <option value="PM">PM</option>
+                        </select>
+                    </div>
+                </label>
+            </div>
+
+            <div class="invoxa-form-grid invoxa-reportes-oculto" id="generarFilaDia">
+                <label class="invoxa-campo">
+                    <span>Día de ejecución</span>
+                    <select id="generarDiaEjecucion" class="invoxa-input"></select>
+                </label>
+            </div>
+
+            <div class="invoxa-form-grid invoxa-reportes-oculto" id="generarFilaMensual">
+                <label class="invoxa-campo">
+                    <span>Desde (día / mes)</span>
+                    <div class="invoxa-reportes-fecha-corta">
+                        <select id="generarDesdeDia" class="invoxa-input"></select>
+                        <select id="generarDesdeMes" class="invoxa-input"></select>
+                    </div>
+                </label>
+                <label class="invoxa-campo">
+                    <span>Hasta (día / mes)</span>
+                    <div class="invoxa-reportes-fecha-corta">
+                        <select id="generarHastaDia" class="invoxa-input"></select>
+                        <select id="generarHastaMes" class="invoxa-input"></select>
+                    </div>
+                </label>
+            </div>
+
+            <div class="invoxa-campo invoxa-reportes-proveedores-campo">
+                <span>Proveedores</span>
+                <div class="invoxa-reportes-proveedores-box">
+                    <label class="invoxa-reportes-proveedor-check invoxa-reportes-proveedor-check--master">
+                        <input type="checkbox" id="generarTodosProveedores" checked>
+                        Todos los proveedores
+                    </label>
+                    <div id="generarProveedoresLista" class="invoxa-reportes-proveedores-lista">
+                        <!-- checkboxes de proveedores individuales, llenados por JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="invoxa-form-acciones">
+                <button type="button" class="invoxa-btn invoxa-btn-secondary" id="generarCancelar">Cancelar</button>
+                <button type="button" class="invoxa-btn invoxa-btn-primary" id="generarConfirmar">Generar</button>
+            </div>
+        </div>
+    </div>
+</div>

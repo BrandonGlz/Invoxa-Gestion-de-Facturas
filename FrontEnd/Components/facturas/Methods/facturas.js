@@ -121,11 +121,14 @@ async function enviarNuevaFactura() {
         return;
     }
 
+    const descripcion = document.getElementById("fDescripcion").value.trim();
+    const precioUnitario = parseFloat(document.getElementById("fPrecioUnitario").value);
+    const cantidad = parseInt(document.getElementById("fCantidad").value);
+
     const datosFactura = {
-        descripcion: document.getElementById("fDescripcion").value.trim(),
         fecha_emision: document.getElementById("fFechaEmision").value,
-        precio_unitario: parseFloat(document.getElementById("fPrecioUnitario").value),
-        cantidad: parseInt(document.getElementById("fCantidad").value),
+        precio_unitario: precioUnitario,
+        cantidad: cantidad,
         tasa_iva: parseFloat(document.getElementById("fTasaIva").value),
         limite_pago: document.getElementById("fLimitePago").value,
         estado: "REC", // toda factura nueva entra como "Recibida"
@@ -138,6 +141,23 @@ async function enviarNuevaFactura() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(datosFactura),
+        });
+
+        const concepto = await peticionJson(URL_API_CONCEPTO, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ descripcion }),
+        });
+
+        await peticionJson(URL_API_FACTURA_CONCEPTO, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                factura: resultado.num,
+                concepto: concepto.num,
+                cantidad: cantidad,
+                precio_unitario: precioUnitario,
+            }),
         });
 
         console.log("Factura creada con número:", resultado.num);

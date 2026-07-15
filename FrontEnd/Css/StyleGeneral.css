@@ -181,6 +181,23 @@ body {
     gap: 16px;
 }
 
+/* Título centrado de un formulario dentro de un modal */
+.invoxa-form-titulo {
+    margin: 0 0 20px 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #14213d;
+    text-align: center;
+}
+
+/* Fila de acciones (Cancelar / Guardar) al fondo de un formulario */
+.invoxa-form-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+}
+
 @media (max-width: 600px) {
     .invoxa-form-grid {
         grid-template-columns: 1fr;
@@ -476,4 +493,182 @@ body {
     cursor: not-allowed;
 }
 
+/* =====================================================
+   TARJETAS KPI — fila de indicadores reutilizable
+   ===================================================== */
 
+.invoxa-kpi-fila {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.invoxa-kpi-card {
+    flex: 1;
+    min-width: 180px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+}
+
+.invoxa-kpi-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.invoxa-kpi-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.invoxa-kpi-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.invoxa-kpi-icon svg,
+.invoxa-kpi-icon img {
+    width: 36px;
+    height: 36px;
+}
+
+.invoxa-kpi-value {
+    margin-top: 18px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+/* Temas de color — agregar más según se necesiten */
+.invoxa-kpi-cafe {
+    background: #f4ead8;
+    border-color: #e2cea4;
+}
+.invoxa-kpi-cafe .invoxa-kpi-title,
+.invoxa-kpi-cafe .invoxa-kpi-value {
+    color: #8a6a2f;
+}
+.invoxa-kpi-cafe .invoxa-kpi-icon {
+    background: #e5d3ae;
+    color: #8a6a2f;
+}
+
+.invoxa-kpi-azul {
+    background: #eef5fd;
+    border-color: #d6e6fa;
+}
+.invoxa-kpi-azul .invoxa-kpi-title,
+.invoxa-kpi-azul .invoxa-kpi-value {
+    color: var(--azul-acento);
+}
+.invoxa-kpi-azul .invoxa-kpi-icon {
+    background: #bfdcf3;
+    color: var(--azul-acento);
+}
+
+.invoxa-kpi-gris {
+    background: #eef1f5;
+    border-color: #dde2ea;
+}
+.invoxa-kpi-gris .invoxa-kpi-title,
+.invoxa-kpi-gris .invoxa-kpi-value {
+    color: #5b6472;
+}
+.invoxa-kpi-gris .invoxa-kpi-icon {
+    background: #d7dce4;
+    color: #5b6472;
+}
+
+.invoxa-kpi-morado {
+    background: #f4eefb;
+    border-color: #e4d6f4;
+}
+.invoxa-kpi-morado .invoxa-kpi-title,
+.invoxa-kpi-morado .invoxa-kpi-value {
+    color: #8e5bc4;
+}
+.invoxa-kpi-morado .invoxa-kpi-icon {
+    background: #ddc7f0;
+    color: #8e5bc4;
+}
+
+@media (max-width: 900px) {
+    .invoxa-kpi-card {
+        min-width: calc(50% - 8px);
+    }
+}
+
+/* =====================================================
+   TABLA — silueta con encabezado fijo, reutilizable
+   ===================================================== */
+
+.invoxa-tabla-silueta {
+    height: 100%;
+    border: 2px solid #e5e5e5;
+    border-radius: 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.invoxa-tabla {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.invoxa-tabla thead tr {
+    background: var(--azul-primario);
+    color: var(--color-blanco);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.invoxa-tabla th {
+    text-align: left;
+    padding: 16px 20px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.invoxa-tabla th:last-child,
+.invoxa-tabla td:last-child {
+    text-align: center;
+}
+
+.invoxa-tabla td {
+    padding: 16px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #1c2b45;
+    border-bottom: 1px solid #f0f1f5;
+}
+
+.invoxa-tabla tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.invoxa-tabla tbody tr {
+    transition: background 0.12s ease;
+}
+
+.invoxa-tabla tbody tr:hover {
+    background: #f7f9fc;
+}
+
+.invoxa-tabla td:first-child {
+    font-weight: 600;
+    color: var(--azul-primario);
+}
+
+.invoxa-tabla-vacio td {
+    text-align: center;
+    font-weight: 500;
+    color: #9aa0ad;
+    padding: 32px 18px;
+}

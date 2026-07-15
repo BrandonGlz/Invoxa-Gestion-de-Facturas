@@ -39,15 +39,15 @@ sin él no hay forma confiable de detectar el duplicado (folio+serie+RFC no es g
 almacene cada línea del CFDI (`cfdi:Conceptos/cfdi:Concepto`): descripción, cantidad,
 clave prod/serv, valor unitario, importe, impuestos por línea.
 
-**Consecuencia actual (por qué importa):** `FACTURA` solo tiene campos escalares
-(`descripcion`, `cantidad`, `precio_unitario`), así que **los CFDI multi-concepto se
-guardan con texto sintético y se pierde el detalle línea por línea**. En esta fase,
-cuando un CFDI trae N>1 conceptos se almacena `descripcion = "N conceptos"`,
-`cantidad = 1` y `precio_unitario = sub_total`; los importes por concepto NO se
-conservan. Caso concreto: `FacturasPruebas/B2050.xml` tiene 3 conceptos (hojas,
-bolígrafos, folders) que hoy colapsan a un solo renglón "3 conceptos". Los totales
-globales (sub_total/iva/total) sí quedan correctos porque se toman directo del XML;
-lo que se pierde es el desglose.
+**Consecuencia actual (por qué importa):** aunque `FACTURA_CONCEPTO` ya existe como
+tabla hija (1 factura → N conceptos, usada por el alta manual), la carga XML todavía
+**colapsa todos los conceptos del CFDI en un solo renglón sintético** antes de
+insertar: cuando un CFDI trae N>1 conceptos se guarda un único `CONCEPTO` con
+`descripcion = "N conceptos"`, `cantidad = 1` y `precio_unitario = sub_total`; los
+importes por concepto NO se conservan. Caso concreto: `FacturasPruebas/B2050.xml`
+tiene 3 conceptos (hojas, bolígrafos, folders) que hoy colapsan a un solo renglón
+"3 conceptos". Los totales globales (sub_total/iva/total) sí quedan correctos porque
+se toman directo del XML; lo que se pierde es el desglose por concepto.
 
 ---
 

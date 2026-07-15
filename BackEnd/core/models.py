@@ -129,9 +129,24 @@ class Reporte(models.Model):
     nombre = models.CharField(max_length=30)
     fecha = models.DateField()
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, db_column='usuario')
+    reporte_xlsx = models.BinaryField(db_column='reporte_xlsx', null=True, blank=True)
 
     class Meta:
         db_table = 'reporte'
+
+
+class ProgramacionReporte(models.Model):
+    num = models.AutoField(primary_key=True)
+    frecuencia = models.CharField(max_length=10)
+    dia_semana = models.CharField(max_length=10, null=True, blank=True, db_column='dia_semana')
+    hora = models.TimeField()
+    alcance = models.CharField(max_length=10)
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, db_column='usuario')
+    activo = models.BooleanField(default=True)
+    ultima_ejecucion = models.DateField(null=True, blank=True, db_column='ultima_ejecucion')
+
+    class Meta:
+        db_table = 'programacion_reporte'
 
 
 class FacturaProveedor(models.Model):
@@ -150,6 +165,15 @@ class ReporteFactura(models.Model):
     class Meta:
         db_table = 'reporte_factura'
         unique_together = (('reporte', 'factura'),)
+
+
+class ProgramacionReporteProveedor(models.Model):
+    programacion = models.ForeignKey(ProgramacionReporte, on_delete=models.CASCADE, db_column='programacion')
+    proveedor = models.ForeignKey(Proveedor, on_delete=models.CASCADE, db_column='proveedor')
+
+    class Meta:
+        db_table = 'programacion_reporte_proveedor'
+        unique_together = (('programacion', 'proveedor'),)
 
 
 class FacturaConcepto(models.Model):

@@ -1,0 +1,1 @@
+from .proveedores import ProveedoresListView

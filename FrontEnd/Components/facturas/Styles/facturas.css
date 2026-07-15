@@ -455,13 +455,7 @@
     overflow-y: auto;
 }
 
-.invoxa-form-titulo {
-    margin: 0 0 20px 0;
-    font-size: 20px;
-    font-weight: 700;
-    color: #14213d;
-    text-align: center;
-}
+/* .invoxa-form-titulo → StyleGeneral.css */
 
 /* Layout de .invoxa-form-campo viene de .invoxa-campo (StyleGeneral.css).
    En el HTML usar: class="invoxa-campo invoxa-form-campo" */
@@ -516,12 +510,7 @@
     color: #1c7c3f;
 }
 
-.invoxa-form-acciones {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    margin-top: 24px;
-}
+/* .invoxa-form-acciones → StyleGeneral.css */
 
 .invoxa-btn-guardar {
     background: #14213d;
