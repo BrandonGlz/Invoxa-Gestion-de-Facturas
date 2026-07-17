@@ -1,1 +1,5 @@
 from .proveedores_svc import ProveedoresService
+from .kpis_proveedores_svc import ProveedoresKpiService
+from .detalle_proveedores_svc import ProveedoresDetalleService
+from .sucursales_svc import SucursalesService
+from .gestion_proveedores_svc import GestionProveedoresService, ProveedorError

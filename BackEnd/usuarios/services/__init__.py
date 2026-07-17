@@ -1,2 +1,5 @@
 from .querys_login_svc import LoginService
 from .updates_login_svc import RecuperarService
+from .kpis_usuarios_svc import UsuariosKpiService
+from .detalle_usuarios_svc import UsuariosDetalleService
+from .gestion_usuarios_svc import GestionUsuariosService, UsuarioError

@@ -1,0 +1,48 @@
+/* Card, botones, tabla, tarjetas KPI y badges vienen de StyleGeneral.css.
+   Aquí solo el layout propio de esta página. */
+
+/* ---- Toolbar (buscar + agregar) ---- */
+.invoxa-usuarios-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+}
+
+/* ---- Card de contenido: KPIs + tabla apiladas ---- */
+.invoxa-usuarios-contenido {
+    height: calc(100vh - 220px);
+    min-height: 420px;
+    padding: 25px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.invoxa-usuarios-kpis {
+    flex-shrink: 0;
+}
+
+.invoxa-usuarios-tabla-silueta {
+    flex: 1;
+    min-height: 0;
+}
+
+/* ---- Modal de agregar/editar usuario ---- */
+.invoxa-usuarios-modal .invoxa-campo,
+.invoxa-usuarios-modal .invoxa-form-grid {
+    margin-bottom: 16px;
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 640px) {
+    .invoxa-usuarios-tabla-silueta {
+        overflow-x: auto;
+    }
+
+    .invoxa-usuarios-tabla-silueta .invoxa-tabla {
+        min-width: 640px;
+    }
+}

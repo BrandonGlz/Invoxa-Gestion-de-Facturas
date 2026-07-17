@@ -472,9 +472,9 @@ function configurarModalGeneracion(prefijo) {
         const esDiariaSemanal = chkDiariaSemanal.checked;
         const esMensual = chkMensual.checked;
 
-        filaFrecuencia.classList.toggle("invoxa-reportes-oculto", !esDiariaSemanal);
-        filaMensual.classList.toggle("invoxa-reportes-oculto", !esMensual);
-        filaDia.classList.toggle("invoxa-reportes-oculto", !(esDiariaSemanal && selectFrecuencia.value === "semanal"));
+        filaFrecuencia.classList.toggle("invoxa-oculto", !esDiariaSemanal);
+        filaMensual.classList.toggle("invoxa-oculto", !esMensual);
+        filaDia.classList.toggle("invoxa-oculto", !(esDiariaSemanal && selectFrecuencia.value === "semanal"));
     }
 
     chkDiariaSemanal.addEventListener("change", () => {
@@ -502,19 +502,19 @@ function configurarModalGeneracion(prefijo) {
 
         if (programacionActual) {
             resumenTexto.innerHTML = formatearResumenProgramacion(programacionActual);
-            resumen.classList.remove("invoxa-reportes-oculto");
-            camposProgramacion.classList.add("invoxa-reportes-oculto");
+            resumen.classList.remove("invoxa-oculto");
+            camposProgramacion.classList.add("invoxa-oculto");
         } else {
-            resumen.classList.add("invoxa-reportes-oculto");
-            camposProgramacion.classList.remove("invoxa-reportes-oculto");
+            resumen.classList.add("invoxa-oculto");
+            camposProgramacion.classList.remove("invoxa-oculto");
         }
 
         overlay.classList.add("invoxa-modal-abierto");
     });
 
     document.getElementById(`${prefijo}EditarProgramacion`)?.addEventListener("click", () => {
-        resumen.classList.add("invoxa-reportes-oculto");
-        camposProgramacion.classList.remove("invoxa-reportes-oculto");
+        resumen.classList.add("invoxa-oculto");
+        camposProgramacion.classList.remove("invoxa-oculto");
         if (programacionActual) {
             precargarProgramacion(prefijo, programacionActual);
             actualizarVisibilidad();

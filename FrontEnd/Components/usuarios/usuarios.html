@@ -1,1 +1,145 @@
-Usuarios
+<link rel="stylesheet" href="/Invoxa/FrontEnd/Components/usuarios/Styles/usuarios.css">
+
+<div class="invoxa-card invoxa-usuarios-toolbar">
+    <div class="invoxa-caja-busqueda">
+        <img src="/Invoxa/FrontEnd/Api/content/usuarios/busqueda.png" alt="Buscar">
+        <input type="text" id="usuariosBuscar" placeholder="Buscar por usuario, nombre o email">
+    </div>
+
+    <button class="invoxa-btn invoxa-btn-agregar invoxa-btn-pill" id="btnAgregarUsuario">
+        <img src="/Invoxa/FrontEnd/Api/content/usuarios/agregar.png" alt="Agregar">
+        Agregar
+    </button>
+</div>
+
+<div class="invoxa-card invoxa-usuarios-contenido">
+
+    <div class="invoxa-kpi-fila invoxa-usuarios-kpis">
+        <div class="invoxa-kpi-card invoxa-kpi-azul">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Total de usuarios</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/usuarios/usuarios.png" alt="Total de usuarios">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiTotalUsuarios">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-gris">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Usuarios activos</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/usuarios/usuariosActivos.png" alt="Usuarios activos">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiUsuariosActivos">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-verde">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Habilitados</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/usuarios/habilitado.png" alt="Habilitados">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiHabilitados">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-rojo">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Deshabilitados</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/usuarios/deshabilitado.png" alt="Deshabilitados">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiDeshabilitados">--</p>
+        </div>
+    </div>
+
+    <div class="invoxa-tabla-silueta invoxa-usuarios-tabla-silueta">
+        <table class="invoxa-tabla">
+            <thead>
+                <tr>
+                    <th>Usuario</th>
+                    <th>Nombre</th>
+                    <th>Último acceso</th>
+                    <th>Email</th>
+                    <th>Estado</th>
+                    <th>Rol</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="usuariosTableBody">
+                <tr class="invoxa-tabla-vacio">
+                    <td colspan="7">Cargando usuarios…</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- Modal para agregar/editar un usuario -->
+<div class="invoxa-modal-overlay" id="usuarioModalOverlay">
+    <div class="invoxa-modal-card invoxa-usuarios-modal">
+        <button class="invoxa-modal-cerrar" id="usuarioCerrar" aria-label="Cerrar">&times;</button>
+
+        <h2 class="invoxa-form-titulo" id="usuarioModalTitulo">Agregar usuario</h2>
+
+        <div class="invoxa-form-grid">
+            <label class="invoxa-campo">
+                <span>Nombre</span>
+                <input type="text" id="uNombrePila" class="invoxa-input" maxlength="20" required>
+            </label>
+            <label class="invoxa-campo">
+                <span>Apellido paterno</span>
+                <input type="text" id="uPrimApell" class="invoxa-input" maxlength="20" required>
+            </label>
+        </div>
+
+        <div class="invoxa-form-grid">
+            <label class="invoxa-campo">
+                <span>Apellido materno</span>
+                <input type="text" id="uSegApell" class="invoxa-input" maxlength="20" required>
+            </label>
+            <label class="invoxa-campo">
+                <span>Rol</span>
+                <select id="uRol" class="invoxa-input">
+                    <option value="ADM">Administrador</option>
+                    <option value="GGL">Gerente general</option>
+                    <option value="GDA">Gerente de área</option>
+                    <option value="CPP">Cuentas por pagar</option>
+                </select>
+            </label>
+        </div>
+
+        <label class="invoxa-campo">
+            <span>Correo electrónico</span>
+            <input type="email" id="uCorreo" class="invoxa-input" maxlength="50" required>
+        </label>
+
+        <div class="invoxa-form-grid">
+            <label class="invoxa-campo">
+                <span>Estado</span>
+                <select id="uEstado" class="invoxa-input">
+                    <option value="HAB">Habilitado</option>
+                    <option value="DES">Deshabilitado</option>
+                </select>
+            </label>
+            <label class="invoxa-campo">
+                <span id="uContrasenaLabel">Contraseña</span>
+                <input type="password" id="uContrasena" class="invoxa-input" maxlength="20" autocomplete="new-password">
+            </label>
+        </div>
+
+        <div class="invoxa-campo invoxa-oculto" id="filaContrasenaActual">
+            <span>Contraseña actual (para confirmar el cambio)</span>
+            <input type="password" id="uContrasenaActual" class="invoxa-input" maxlength="20" autocomplete="current-password">
+        </div>
+
+        <div class="invoxa-form-acciones">
+            <button type="button" class="invoxa-btn invoxa-btn-secondary" id="btnCancelarUsuario">Cancelar</button>
+            <button type="button" class="invoxa-btn invoxa-btn-agregar" id="btnGuardarUsuario">Guardar</button>
+        </div>
+    </div>
+</div>

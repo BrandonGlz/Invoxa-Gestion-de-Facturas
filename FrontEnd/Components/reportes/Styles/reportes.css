@@ -169,11 +169,6 @@
     gap: 0 12px;
 }
 
-/* Filas del modal de configuración que JS oculta/muestra según la frecuencia */
-.invoxa-reportes-oculto {
-    display: none;
-}
-
 /* ---------- Responsivo ---------- */
 @media (max-width: 640px) {
     .invoxa-reportes-tabla-silueta {

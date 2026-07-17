@@ -42,6 +42,51 @@ SELECT
 FROM PROVEEDOR
 WHERE estado = 'HAB';
 
+CREATE VIEW "VW_Proveedores_KPI" AS
+SELECT
+    (SELECT COUNT(*) FROM FACTURA) AS total_facturas,
+    COUNT(*) AS total_proveedores,
+    COUNT(*) FILTER (WHERE estado = 'HAB') AS habilitados,
+    COUNT(*) FILTER (WHERE estado = 'DES') AS deshabilitados
+FROM PROVEEDOR;
+
+CREATE VIEW "VW_Proveedores_Detalle_List" AS
+SELECT
+    p.num,
+    p.nombre,
+    p.rfc,
+    (SELECT c.correo FROM CONTACTO c WHERE c.proveedor = p.num ORDER BY c.num LIMIT 1) AS correo,
+    ep.descripcion AS estado,
+    COUNT(f.num) AS facturas
+FROM PROVEEDOR p
+INNER JOIN EDO_PROVEEDOR ep ON ep.codigo = p.estado
+LEFT JOIN FACTURA f ON f.proveedor = p.num
+GROUP BY p.num, p.nombre, p.rfc, ep.descripcion
+ORDER BY p.num;
+
+CREATE VIEW "VW_Usuarios_KPI" AS
+SELECT
+    COUNT(*) AS total_usuarios,
+    COUNT(*) FILTER (WHERE ultimo_acceso IS NOT NULL) AS activos,
+    COUNT(*) FILTER (WHERE estado = 'HAB') AS habilitados,
+    COUNT(*) FILTER (WHERE estado = 'DES') AS deshabilitados
+FROM USUARIO;
+
+CREATE VIEW "VW_Usuarios_Detalle_List" AS
+SELECT
+    u.num,
+    u.nombre AS usuario,
+    p.nombre_pila || ' ' || p.prim_apell || ' ' || p.seg_apell AS nombre,
+    p.correo,
+    eu.descripcion AS estado,
+    r.descripcion AS rol,
+    u.ultimo_acceso
+FROM USUARIO u
+INNER JOIN PERSONA p ON p.num = u.persona
+INNER JOIN EDO_USUARIO eu ON eu.codigo = u.estado
+INNER JOIN ROL r ON r.codigo = u.rol
+ORDER BY u.num;
+
 CREATE VIEW "VW_Reportes_KPI" AS
 SELECT
     COUNT(DISTINCT r.num) AS total_reportes,

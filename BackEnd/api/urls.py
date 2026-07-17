@@ -2,7 +2,16 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from dashboard.views import KpiFacturasView, GraficaBarrasView, GraficaPastelView
-from usuarios.views import LoginView, RecuperarContraView, ActualizarContraView
+from usuarios.views import (
+    LoginView,
+    RecuperarContraView,
+    ActualizarContraView,
+    KpiUsuariosView,
+    UsuariosDetalleListView,
+    PersonaInsertView,
+    UsuarioInsertView,
+    UsuarioUpdateView,
+)
 from facturas.views import (
     FacturasView,
     FacturaDetalleView,
@@ -13,7 +22,14 @@ from facturas.views import (
     CargaFacturaXmlView,
     DescargaXmlFacturaView,
 )
-from proveedores.views import ProveedoresListView
+from proveedores.views import (
+    ProveedoresListView,
+    KpiProveedoresView,
+    ProveedoresDetalleListView,
+    SucursalesView,
+    ProveedorInsertView,
+    ProveedorUpdateView,
+)
 from perfil.views import PerfilView, ActualizarContrasenaPerfilView
 from reportes.views import (
     KpiReportesView,
@@ -36,6 +52,8 @@ urlpatterns = [
     path('kpis/barras/', GraficaBarrasView.as_view(), name='kpi-barras'),
     path('kpis/pastel/', GraficaPastelView.as_view(), name='kpi-pastel'),
     path('kpis/reportes/', KpiReportesView.as_view(), name='kpi-reportes'),
+    path('kpis/proveedores/', KpiProveedoresView.as_view(), name='kpi-proveedores'),
+    path('kpis/usuarios/', KpiUsuariosView.as_view(), name='kpi-usuarios'),
 
     path('facturas/', FacturasView.as_view(), name='facturas'),
     path('facturas/<int:num>/', FacturaDetalleView.as_view(), name='factura-detalle'),
@@ -47,6 +65,15 @@ urlpatterns = [
     path('facturas/<int:num>/descargar-xml/', DescargaXmlFacturaView.as_view(), name='facturas-descargar-xml'),
 
     path('proveedores/', ProveedoresListView.as_view(), name='proveedores-list'),
+    path('proveedores/tabla/', ProveedoresDetalleListView.as_view(), name='proveedores-tabla'),
+    path('proveedores/insert/', ProveedorInsertView.as_view(), name='proveedores-insert'),
+    path('proveedores/<int:num>/', ProveedorUpdateView.as_view(), name='proveedores-update'),
+    path('proveedores/sucursales/', SucursalesView.as_view(), name='proveedores-sucursales'),
+
+    path('usuarios/tabla/', UsuariosDetalleListView.as_view(), name='usuarios-tabla'),
+    path('usuarios/persona/', PersonaInsertView.as_view(), name='usuarios-persona-insert'),
+    path('usuarios/insert/', UsuarioInsertView.as_view(), name='usuarios-insert'),
+    path('usuarios/<int:num>/', UsuarioUpdateView.as_view(), name='usuarios-update'),
 
     path('reportes/', ReportesListView.as_view(), name='reportes-list'),
     path('reportes/generar-sistema/', GenerarReporteSistemaView.as_view(), name='reportes-generar-sistema'),

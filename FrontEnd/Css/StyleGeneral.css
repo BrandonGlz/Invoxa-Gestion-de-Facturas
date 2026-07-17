@@ -15,6 +15,14 @@
     box-sizing: border-box;
 }
 
+.invoxa-oculto {
+    display: none !important;
+}
+
+.invoxa-input-invalido {
+    border-color: var(--rojo-peligro) !important;
+}
+
 body {
     font-family: sans-serif;
     display: flex;
@@ -598,6 +606,32 @@ body {
     color: #8e5bc4;
 }
 
+.invoxa-kpi-verde {
+    background: #eaf7f0;
+    border-color: #cdecd9;
+}
+.invoxa-kpi-verde .invoxa-kpi-title,
+.invoxa-kpi-verde .invoxa-kpi-value {
+    color: var(--verde-exito);
+}
+.invoxa-kpi-verde .invoxa-kpi-icon {
+    background: #b7e2c7;
+    color: var(--verde-exito);
+}
+
+.invoxa-kpi-rojo {
+    background: #fdeaea;
+    border-color: #f3c4c4;
+}
+.invoxa-kpi-rojo .invoxa-kpi-title,
+.invoxa-kpi-rojo .invoxa-kpi-value {
+    color: var(--rojo-peligro);
+}
+.invoxa-kpi-rojo .invoxa-kpi-icon {
+    background: #f3c4c4;
+    color: var(--rojo-peligro);
+}
+
 @media (max-width: 900px) {
     .invoxa-kpi-card {
         min-width: calc(50% - 8px);
@@ -671,4 +705,31 @@ body {
     font-weight: 500;
     color: #9aa0ad;
     padding: 32px 18px;
+}
+
+/* =====================================================
+   BADGE DE ESTADO — píldora de color reutilizable
+   ===================================================== */
+
+.invoxa-badge-estado {
+    display: inline-block;
+    padding: 8px 22px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+}
+
+.invoxa-badge-verde {
+    background: #e8f6ee;
+    border: 1px solid #b7e2c7;
+    color: #1f8a48;
+}
+
+.invoxa-badge-rojo {
+    background: #fdeaea;
+    border: 1px solid #f3c4c4;
+    color: #c0392b;
 }

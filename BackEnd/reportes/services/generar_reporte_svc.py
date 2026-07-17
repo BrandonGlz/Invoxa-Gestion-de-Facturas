@@ -114,14 +114,11 @@ def _asociar_facturas(num_reporte, ids_factura):
         )
 
 
-def _generar_reporte(frecuencia, alcance, dia_desde, mes_desde, dia_hasta, mes_hasta, proveedores, num_usuario):
+def _generar_reporte_con_fechas(frecuencia, alcance, fecha_desde, fecha_hasta, proveedores, num_usuario):
     if frecuencia not in FRECUENCIAS_VALIDAS:
         raise GenerarReporteError(f'Frecuencia inválida: {frecuencia}.', 400)
     if not proveedores:
         raise GenerarReporteError('Selecciona al menos un proveedor.', 400)
-
-    _validar_rango_un_mes(dia_desde, mes_desde, dia_hasta, mes_hasta)
-    fecha_desde, fecha_hasta = _construir_fechas(dia_desde, mes_desde, dia_hasta, mes_hasta)
 
     filas = _obtener_detalle(fecha_desde, fecha_hasta, proveedores)
     if not filas:
@@ -142,6 +139,12 @@ def _generar_reporte(frecuencia, alcance, dia_desde, mes_desde, dia_hasta, mes_h
         'facturas': len(ids_factura),
         'mensaje': f'Reporte "{nombre}" generado correctamente.',
     }
+
+
+def _generar_reporte(frecuencia, alcance, dia_desde, mes_desde, dia_hasta, mes_hasta, proveedores, num_usuario):
+    _validar_rango_un_mes(dia_desde, mes_desde, dia_hasta, mes_hasta)
+    fecha_desde, fecha_hasta = _construir_fechas(dia_desde, mes_desde, dia_hasta, mes_hasta)
+    return _generar_reporte_con_fechas(frecuencia, alcance, fecha_desde, fecha_hasta, proveedores, num_usuario)
 
 
 def generar_reporte_sistema(frecuencia, dia_desde, mes_desde, dia_hasta, mes_hasta, proveedores, num_usuario):

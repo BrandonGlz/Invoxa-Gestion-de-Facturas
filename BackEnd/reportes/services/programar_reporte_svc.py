@@ -1,8 +1,8 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from django.db import connection
 
-from .generar_reporte_svc import _generar_reporte, GenerarReporteError
+from .generar_reporte_svc import _generar_reporte_con_fechas, GenerarReporteError
 
 FRECUENCIAS_VALIDAS = ("diario", "semanal")
 
@@ -154,15 +154,14 @@ def ejecutar_programaciones_pendientes(ahora=None):
         proveedores = _obtener_proveedores_programacion(programacion['num'])
 
         try:
-            _generar_reporte(
+            _generar_reporte_con_fechas(
                 programacion['frecuencia'],
                 programacion['alcance'],
-                fecha_desde.day, fecha_desde.month,
-                fecha_hasta.day, fecha_hasta.month,
+                fecha_desde,
+                fecha_hasta,
                 proveedores,
                 programacion['usuario'],
             )
+            _marcar_ejecutada(programacion['num'], hoy)
         except GenerarReporteError as exc:
             print(f'[reportes.scheduler] Programación {programacion["num"]}: {exc.mensaje}')
-
-        _marcar_ejecutada(programacion['num'], hoy)

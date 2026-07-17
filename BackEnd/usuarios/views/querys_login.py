@@ -16,6 +16,8 @@ class LoginView(APIView):
                 return Response({'error': 'Credenciales incompletas'}, status=status.HTTP_400_BAD_REQUEST)
 
             resultado = LoginService.validar_credenciales(nombre, contrasena)
+            if resultado:
+                LoginService.registrar_acceso(resultado[0]['num'])
             return Response(resultado, status=status.HTTP_200_OK)
             
         except Exception as e:

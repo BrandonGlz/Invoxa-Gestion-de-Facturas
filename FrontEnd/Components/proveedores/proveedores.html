@@ -1,1 +1,164 @@
-Proveedores
+<link rel="stylesheet" href="/Invoxa/FrontEnd/Components/proveedores/Styles/proveedores.css">
+
+<div class="invoxa-card invoxa-proveedores-toolbar">
+    <div class="invoxa-caja-busqueda">
+        <img src="/Invoxa/FrontEnd/Api/content/proveedores/busqueda.png" alt="Buscar">
+        <input type="text" id="proveedoresBuscar" placeholder="Buscar por nombre o email">
+    </div>
+
+    <button class="invoxa-btn invoxa-btn-agregar invoxa-btn-pill" id="btnAgregarProveedor">
+        <img src="/Invoxa/FrontEnd/Api/content/proveedores/agregar.png" alt="Agregar">
+        Agregar
+    </button>
+</div>
+
+<div class="invoxa-card invoxa-proveedores-contenido">
+
+    <div class="invoxa-kpi-fila invoxa-proveedores-kpis">
+        <div class="invoxa-kpi-card invoxa-kpi-azul">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Total de facturas</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/proveedores/totalFacturas.png" alt="Total de facturas">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiTotalFacturas">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-gris">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Proveedores</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/proveedores/totalProveedores.png" alt="Proveedores">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiTotalProveedores">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-verde">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Habilitados</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/proveedores/habilitado.png" alt="Habilitados">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiHabilitados">--</p>
+        </div>
+
+        <div class="invoxa-kpi-card invoxa-kpi-rojo">
+            <div class="invoxa-kpi-top">
+                <span class="invoxa-kpi-title">Deshabilitados</span>
+                <span class="invoxa-kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/proveedores/deshabilitado.png" alt="Deshabilitados">
+                </span>
+            </div>
+            <p class="invoxa-kpi-value" id="kpiDeshabilitados">--</p>
+        </div>
+    </div>
+
+    <div class="invoxa-tabla-silueta invoxa-proveedores-tabla-silueta">
+        <table class="invoxa-tabla">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>RFC</th>
+                    <th>Email</th>
+                    <th>Estado</th>
+                    <th>Facturas</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="proveedoresTableBody">
+                <tr class="invoxa-tabla-vacio">
+                    <td colspan="6">Cargando proveedores…</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- Modal para agregar/editar un proveedor -->
+<div class="invoxa-modal-overlay" id="proveedorModalOverlay">
+    <div class="invoxa-modal-card invoxa-proveedores-modal">
+        <button class="invoxa-modal-cerrar" id="proveedorCerrar" aria-label="Cerrar">&times;</button>
+
+        <h2 class="invoxa-form-titulo" id="proveedorModalTitulo">Agregar proveedor</h2>
+
+        <label class="invoxa-campo">
+            <span>Nombre o Razón social</span>
+            <input type="text" id="pNombre" class="invoxa-input" maxlength="50" required>
+        </label>
+
+        <div class="invoxa-form-grid">
+            <label class="invoxa-campo">
+                <span>RFC</span>
+                <input type="text" id="pRfc" class="invoxa-input" maxlength="13" required>
+            </label>
+            <label class="invoxa-campo">
+                <span>Estado</span>
+                <select id="pEstado" class="invoxa-input">
+                    <option value="HAB">Habilitado</option>
+                    <option value="DES">Deshabilitado</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="invoxa-campo invoxa-proveedores-sucursal-campo">
+            <span>Sucursal</span>
+            <div class="invoxa-proveedores-sucursal-fila">
+                <select id="pSucursal" class="invoxa-input">
+                    <option value="">Sin sucursal</option>
+                </select>
+                <button type="button" class="invoxa-btn-filtro invoxa-btn-filtro-oscuro" id="btnNuevaSucursal" title="Dar de alta una sucursal nueva">
+                    <img src="/Invoxa/FrontEnd/Api/content/proveedores/agregar.png" alt="Nueva sucursal">
+                </button>
+            </div>
+
+            <div class="invoxa-proveedores-sucursal-nueva invoxa-oculto" id="nuevaSucursalBox">
+                <div class="invoxa-form-grid">
+                    <label class="invoxa-campo">
+                        <span>Nombre de la sucursal</span>
+                        <input type="text" id="nsNombre" class="invoxa-input" maxlength="20">
+                    </label>
+                    <label class="invoxa-campo">
+                        <span>RFC (opcional)</span>
+                        <input type="text" id="nsRfc" class="invoxa-input" maxlength="13">
+                    </label>
+                </div>
+                <div class="invoxa-form-grid">
+                    <label class="invoxa-campo">
+                        <span>Teléfono</span>
+                        <input type="text" id="nsCelular" class="invoxa-input" maxlength="10">
+                    </label>
+                    <label class="invoxa-campo">
+                        <span>Correo</span>
+                        <input type="email" id="nsCorreo" class="invoxa-input">
+                    </label>
+                </div>
+                <div class="invoxa-form-acciones">
+                    <button type="button" class="invoxa-btn invoxa-btn-secondary" id="btnCancelarNuevaSucursal">Cancelar</button>
+                    <button type="button" class="invoxa-btn invoxa-btn-agregar" id="btnGuardarNuevaSucursal">Dar de alta</button>
+                </div>
+            </div>
+        </div>
+
+        <hr class="invoxa-proveedores-separador">
+
+        <div class="invoxa-campo">
+            <span>Contactos</span>
+            <div id="contactosLista" class="invoxa-proveedores-contactos-lista"></div>
+            <button type="button" class="invoxa-proveedores-agregar-contacto" id="btnAgregarContacto">
+                <span class="invoxa-proveedores-icono-oscuro">
+                    <img src="/Invoxa/FrontEnd/Api/content/proveedores/agregar.png" alt="Agregar contacto">
+                </span>
+                Agregar otro correo
+            </button>
+        </div>
+
+        <div class="invoxa-form-acciones">
+            <button type="button" class="invoxa-btn invoxa-btn-secondary" id="btnCancelarProveedor">Cancelar</button>
+            <button type="button" class="invoxa-btn invoxa-btn-agregar" id="btnGuardarProveedor">Guardar</button>
+        </div>
+    </div>
+</div>

@@ -23,6 +23,11 @@ class LoginService:
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
     @staticmethod
+    def registrar_acceso(num_usuario):
+        with connection.cursor() as cursor:
+            cursor.execute('UPDATE usuario SET ultimo_acceso = NOW() WHERE num = %s', [num_usuario])
+
+    @staticmethod
     def validar_correo(correo):
         with connection.cursor() as cursor:
             query = 'SELECT num FROM PERSONA WHERE correo = %s;'

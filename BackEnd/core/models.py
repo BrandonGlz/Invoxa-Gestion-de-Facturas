@@ -80,6 +80,7 @@ class Usuario(models.Model):
     persona = models.ForeignKey(Persona, on_delete=models.CASCADE, db_column='persona')
     estado = models.ForeignKey(EdoUsuario, on_delete=models.CASCADE, db_column='estado')
     rol = models.ForeignKey(Rol, on_delete=models.CASCADE, db_column='rol')
+    ultimo_acceso = models.DateTimeField(null=True, blank=True, db_column='ultimo_acceso')
 
     class Meta:
         db_table = 'usuario'
