@@ -1,0 +1,2 @@
+from .kpis_historial import KpiHistorialView
+from .detalle_historial import HistorialDetalleListView

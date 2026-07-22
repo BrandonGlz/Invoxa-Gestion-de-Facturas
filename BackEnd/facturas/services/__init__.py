@@ -1,5 +1,5 @@
 from .view_facturas_svc import FacturasService
 from .sp_facturas_svc import SpFacturasService
-from .update_facturas_svc import AutorizarService
+from .update_facturas_svc import AutorizarService, RechazarService, PagoService
 from .carga_xml_facturas_svc import registrar_factura_xml, parse_cfdi, CargaXmlError
 from .descargar_xml_svc import obtener_xml_factura

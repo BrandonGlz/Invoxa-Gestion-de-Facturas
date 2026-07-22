@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from ..services import SpFacturasService
+from historial.services import HistorialMovimientoService
 
 
 CAMPOS_REQUERIDOS = [
@@ -28,6 +29,10 @@ class SpFacturasView(APIView):
 
         try:
             resultado = SpFacturasService.crear_factura(datos)
+            HistorialMovimientoService.registrar_movimiento(
+                'REC', 'Factura registrada manualmente en el sistema',
+                resultado['num'], datos.get('num_usuario'),
+            )
             return Response(resultado, status=status.HTTP_201_CREATED)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

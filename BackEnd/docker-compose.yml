@@ -13,5 +13,23 @@ services:
     volumes:
       - backend_pgdata:/var/lib/postgresql
 
+  # BD dedicada a la bitácora de movimientos de facturas (módulo Historial).
+  # Mismo usuario/contraseña que 'db', solo cambia el nombre de la bd, el
+  # contenedor y el puerto de host.
+  db_movimientos:
+    image: postgres:18-alpine
+    container_name: invoxa_postgres_movimientos
+    restart: always
+    environment:
+      POSTGRES_USER: invoxa_admin
+      POSTGRES_PASSWORD: invoxa_secure_pass
+      POSTGRES_DB: invoxa_movimientos_db
+      TZ: UTC
+    ports:
+      - "5434:5432"
+    volumes:
+      - movimientos_pgdata:/var/lib/postgresql
+
 volumes:
   backend_pgdata:
+  movimientos_pgdata:

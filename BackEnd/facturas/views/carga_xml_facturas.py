@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 
 from ..services import registrar_factura_xml, CargaXmlError
+from historial.services import HistorialMovimientoService
 
 
 class CargaFacturaXmlView(APIView):
@@ -44,6 +45,10 @@ class CargaFacturaXmlView(APIView):
 
         try:
             resultado = registrar_factura_xml(xml_bytes)
+            HistorialMovimientoService.registrar_movimiento(
+                'REC', 'Factura registrada mediante carga de XML',
+                resultado['num'], request.data.get('num_usuario'),
+            )
             return Response(resultado, status=status.HTTP_201_CREATED)
         except CargaXmlError as e:
             return Response({'error': e.mensaje}, status=e.status)

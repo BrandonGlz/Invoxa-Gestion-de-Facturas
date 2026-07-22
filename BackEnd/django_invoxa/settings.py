@@ -99,6 +99,23 @@ DATABASES = {
         'OPTIONS': {
             'client_encoding': 'UTF8',
         }
+    },
+    # BD dedicada a la bitácora de movimientos de facturas (módulo Historial,
+    # ver docker-compose.movimientos.yml). Misma info de conexión que 'default',
+    # solo cambia el nombre de la bd y el puerto del host. No se migra con el
+    # ORM (no hay modelos declarados sobre este alias): se usa siempre vía
+    # django.db.connections['movimientos'], igual que 'default' se usa vía
+    # django.db.connection en el resto del proyecto.
+    'movimientos': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'invoxa_movimientos_db',
+        'USER': 'invoxa_admin',
+        'PASSWORD': 'invoxa_secure_pass',
+        'HOST': '127.0.0.1',
+        'PORT': '5434',
+        'OPTIONS': {
+            'client_encoding': 'UTF8',
+        }
     }
 }
 

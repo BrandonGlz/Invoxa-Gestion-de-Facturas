@@ -1,0 +1,3 @@
+from .movimientos_svc import HistorialMovimientoService
+from .kpis_historial_svc import HistorialKpiService
+from .detalle_historial_svc import HistorialDetalleService

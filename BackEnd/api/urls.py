@@ -19,6 +19,8 @@ from facturas.views import (
     ConceptoView,
     FacturaConceptoView,
     AutorizarFacturaView,
+    RechazarFacturaView,
+    PagoFacturaView,
     CargaFacturaXmlView,
     DescargaXmlFacturaView,
 )
@@ -40,6 +42,7 @@ from reportes.views import (
     ProgramarReporteSistemaView,
     ProgramarReportePersonalView,
 )
+from historial.views import KpiHistorialView, HistorialDetalleListView
 
 router = DefaultRouter()
 
@@ -54,6 +57,7 @@ urlpatterns = [
     path('kpis/reportes/', KpiReportesView.as_view(), name='kpi-reportes'),
     path('kpis/proveedores/', KpiProveedoresView.as_view(), name='kpi-proveedores'),
     path('kpis/usuarios/', KpiUsuariosView.as_view(), name='kpi-usuarios'),
+    path('kpis/historial/', KpiHistorialView.as_view(), name='kpi-historial'),
 
     path('facturas/', FacturasView.as_view(), name='facturas'),
     path('facturas/<int:num>/', FacturaDetalleView.as_view(), name='factura-detalle'),
@@ -61,6 +65,8 @@ urlpatterns = [
     path('facturas/conceptos/', ConceptoView.as_view(), name='facturas-concepto-insert'),
     path('facturas/conceptos/asociar/', FacturaConceptoView.as_view(), name='facturas-concepto-asociar'),
     path('facturas/autorizar/', AutorizarFacturaView.as_view(), name='facturas-autorizar'),
+    path('facturas/rechazar/', RechazarFacturaView.as_view(), name='facturas-rechazar'),
+    path('facturas/pago/', PagoFacturaView.as_view(), name='facturas-pago'),
     path('facturas/cargar-xml/', CargaFacturaXmlView.as_view(), name='facturas-cargar-xml'),
     path('facturas/<int:num>/descargar-xml/', DescargaXmlFacturaView.as_view(), name='facturas-descargar-xml'),
 
@@ -85,6 +91,7 @@ urlpatterns = [
     path('perfil/<int:num_usuario>/', PerfilView.as_view(), name='perfil-detalle'),
     path('perfil/<int:num_usuario>/contrasena/', ActualizarContrasenaPerfilView.as_view(), name='perfil-actualizar-contrasena'),
 
+    path('historial/tabla/', HistorialDetalleListView.as_view(), name='historial-tabla'),
 
     path('', include(router.urls)),
 ]

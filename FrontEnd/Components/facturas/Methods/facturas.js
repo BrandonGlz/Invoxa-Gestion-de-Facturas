@@ -35,6 +35,18 @@ const BADGE_POR_ESTADO = {
 let facturasCompletas = [];
 let proveedoresCompletos = [];
 
+// Sesión actual (para que el backend sepa quién disparó un movimiento sobre
+// una factura y lo pueda registrar en el historial).
+function obtenerSesion() {
+    const bruto = sessionStorage.getItem('invoxa_session');
+    if (!bruto) return null;
+    try {
+        return JSON.parse(bruto);
+    } catch {
+        return null;
+    }
+}
+
 // Estado de los filtros avanzados del panel (botón de filtro).
 // Se actualiza al presionar "Aplicar" y se combina con la búsqueda y el estado.
 let filtrosAvanzados = {
@@ -134,6 +146,7 @@ async function enviarNuevaFactura() {
         estado: "REC", // toda factura nueva entra como "Recibida"
         proveedor: numProveedor,
         comprobante: null, // se asigna después, cuando se suba el comprobante de pago
+        num_usuario: obtenerSesion()?.num ?? null,
     };
 
     try {
@@ -176,7 +189,7 @@ async function autorizarFactura(numFactura) {
         const resultado = await peticionJson(URL_API_UPDATE, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ num: numFactura }),
+            body: JSON.stringify({ num: numFactura, num_usuario: obtenerSesion()?.num ?? null }),
         });
 
         console.log("Factura autorizada:", resultado);
@@ -560,6 +573,7 @@ async function manejarArchivosSeleccionados(archivos) {
 
     const formData = new FormData();
     formData.append("archivo", archivo);
+    formData.append("num_usuario", obtenerSesion()?.num ?? "");
 
     try {
         // peticionJson reusa el patrón de fetch del resto del componente:
