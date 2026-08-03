@@ -9,6 +9,8 @@ const URL_API_CONCEPTO = URL_API + "conceptos/";
 const URL_API_FACTURA_CONCEPTO = URL_API + "conceptos/asociar/";
 const URL_API_DESCARGAR_XML = (num) => `http://localhost:8000/api/facturas/${num}/descargar-xml/`;
 const URL_API_DETALLE = (num) => `${URL_API}${num}/`;
+const URL_API_PAGO = URL_API + "pago/";
+const URL_API_DESCARGAR_COMPROBANTE = (num) => `http://localhost:8000/api/facturas/${num}/descargar-comprobante/`;
 
 // Íconos usados en los botones de acción de cada fila.
 // Agrupados en un solo objeto para no repetir RUTA_ICONOS una y otra vez.
@@ -34,6 +36,14 @@ const BADGE_POR_ESTADO = {
 // Se guarda aquí para poder filtrar en el cliente sin volver a pedirle nada al servidor.
 let facturasCompletas = [];
 let proveedoresCompletos = [];
+
+// Contexto del asistente de "subir comprobante de pago": qué factura lo
+// disparó, de qué proveedor es, y el archivo ya seleccionado en el paso 1.
+let comprobanteContexto = { facturaOrigen: null, proveedor: null, archivo: null };
+
+// Factura actualmente mostrada en el modal "Ver factura" (para el botón de
+// descarga del comprobante, que no trae su propio ícono de fila).
+let facturaVerActual = null;
 
 // Sesión actual (para que el backend sepa quién disparó un movimiento sobre
 // una factura y lo pueda registrar en el historial).
@@ -399,6 +409,8 @@ function configurarEventos() {
             descargarXml(codigo);
         } else if (accion === "ver") {
             abrirModalVerFactura(codigo);
+        } else if (accion === "subir-comprobante") {
+            abrirModalComprobante(codigo);
         } else {
             console.log("Acción:", accion, "Factura:", codigo);
         }
@@ -425,6 +437,7 @@ function configurarEventos() {
     configurarModalCargarFactura();
     configurarModalAgregarForm();
     configurarModalVerFactura();
+    configurarModalComprobante();
 }
 
 // Modal: ver detalle de una factura
@@ -752,4 +765,222 @@ function limpiarFiltrosAvanzados() {
     };
 
     aplicarFiltros();
+}
+
+// Modal: subir comprobante de pago (asistente de 2 pasos)
+
+function abrirModalComprobante(codigoFactura) {
+    const factura = facturasCompletas.find(f => String(obtenerCodigo(f)) === String(codigoFactura));
+    if (!factura) return;
+
+    comprobanteContexto = {
+        facturaOrigen: codigoFactura,
+        proveedor: obtenerNombreProveedor(factura),
+        archivo: null,
+    };
+
+    document.getElementById("pasoComprobante1").hidden = false;
+    document.getElementById("pasoComprobante2").hidden = true;
+    document.getElementById("inputComprobante").value = "";
+    document.getElementById("modalComprobante").classList.add("invoxa-modal-abierto");
+}
+
+function cerrarModalComprobante() {
+    document.getElementById("modalComprobante").classList.remove("invoxa-modal-abierto");
+}
+
+function configurarModalComprobante() {
+    const overlay = document.getElementById("modalComprobante");
+    const dropzone = document.getElementById("dropzoneComprobante");
+    const inputArchivo = document.getElementById("inputComprobante");
+
+    document.getElementById("iconoCargarComprobante").src = ICONOS.cargarArchivo;
+
+    document.getElementById("btnCerrarModalComprobante").addEventListener("click", cerrarModalComprobante);
+    document.getElementById("btnCancelarComprobante").addEventListener("click", cerrarModalComprobante);
+
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) cerrarModalComprobante();
+    });
+
+    dropzone.addEventListener("click", () => inputArchivo.click());
+    inputArchivo.addEventListener("change", (e) => manejarArchivoComprobante(e.target.files));
+
+    ["dragenter", "dragover"].forEach(evento => {
+        dropzone.addEventListener(evento, (e) => {
+            e.preventDefault();
+            dropzone.classList.add("invoxa-dropzone-activo");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(evento => {
+        dropzone.addEventListener(evento, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove("invoxa-dropzone-activo");
+        });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+        manejarArchivoComprobante(e.dataTransfer.files);
+    });
+
+    ["cpFecha", "cpMonto", "cpCuenta"].forEach(id => {
+        document.getElementById(id).addEventListener("input", recalcularResumenComprobante);
+    });
+
+    document.getElementById("btnAplicarPago").addEventListener("click", enviarComprobante);
+}
+
+function manejarArchivoComprobante(archivos) {
+    if (!archivos || archivos.length === 0) return;
+
+    const archivo = archivos[0];
+    const tiposValidos = ["image/", "application/pdf"];
+    const esValido = tiposValidos.some(tipo => archivo.type.startsWith(tipo));
+
+    if (!esValido) {
+        mostrarToast("Solo se aceptan imágenes o archivos PDF.", 'error');
+        return;
+    }
+
+    comprobanteContexto.archivo = archivo;
+    abrirPasoDosComprobante();
+}
+
+function abrirPasoDosComprobante() {
+    document.getElementById("cpProveedorTitulo").textContent = comprobanteContexto.proveedor;
+    document.getElementById("cpFacturasSub").textContent = `Pertenecientes a ${comprobanteContexto.proveedor}`;
+    document.getElementById("cpFecha").value = "";
+    document.getElementById("cpMonto").value = "";
+    document.getElementById("cpCuenta").value = "";
+
+    pintarFacturasComprobante();
+
+    document.getElementById("pasoComprobante1").hidden = true;
+    document.getElementById("pasoComprobante2").hidden = false;
+
+    recalcularResumenComprobante();
+}
+
+// Checklist del paso 2: solo facturas "Autorizada" del mismo proveedor que la
+// factura que abrió el asistente. Se filtra en memoria sobre facturasCompletas
+// (ya cargado por cargarFacturas()), sin pedir nada nuevo al backend.
+// Construye el DOM con createElement/textContent (nunca innerHTML), mismo
+// criterio que pintarConceptos y Alertas.js en este mismo módulo.
+function pintarFacturasComprobante() {
+    const contenedor = document.getElementById("cpFacturasLista");
+    contenedor.replaceChildren();
+
+    const pendientes = facturasCompletas.filter(f =>
+        obtenerEstado(f) === "Autorizada" && obtenerNombreProveedor(f) === comprobanteContexto.proveedor
+    );
+
+    pendientes.forEach(factura => {
+        const codigo = obtenerCodigo(factura);
+        const total = obtenerTotal(factura);
+        const marcada = String(codigo) === String(comprobanteContexto.facturaOrigen);
+
+        const fila = document.createElement("label");
+        fila.className = "invoxa-comp-factura-item";
+
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.className = "invoxa-comp-factura-check";
+        check.dataset.codigo = codigo;
+        check.dataset.total = total;
+        check.checked = marcada;
+        check.addEventListener("change", recalcularResumenComprobante);
+
+        const info = document.createElement("span");
+        info.className = "invoxa-comp-factura-info";
+        const nombre = document.createElement("strong");
+        nombre.textContent = codigo;
+        const fechaEmision = document.createElement("span");
+        fechaEmision.textContent = `Fecha emisión: ${formatearFecha(obtenerFechaEmision(factura))}`;
+        info.appendChild(nombre);
+        info.appendChild(fechaEmision);
+
+        const monto = document.createElement("span");
+        monto.className = "invoxa-comp-factura-monto";
+        monto.textContent = formatearMoneda(total);
+
+        fila.appendChild(check);
+        fila.appendChild(info);
+        fila.appendChild(monto);
+        contenedor.appendChild(fila);
+    });
+}
+
+// Recalcula el resumen de asignación y decide si "Aplicar pago" se habilita:
+// solo cuando el restante da exactamente $0 y hay al menos una factura marcada.
+function recalcularResumenComprobante() {
+    const monto = parseFloat(document.getElementById("cpMonto").value) || 0;
+    const marcadas = Array.from(document.querySelectorAll(".invoxa-comp-factura-check:checked"));
+    const seleccionado = marcadas.reduce((suma, chk) => suma + Number(chk.dataset.total), 0);
+    const restante = Math.round((monto - seleccionado) * 100) / 100;
+
+    document.getElementById("cpTotalComprobante").textContent = formatearMoneda(monto);
+    document.getElementById("cpFacturasSeleccionadas").textContent = "-" + formatearMoneda(seleccionado);
+    document.getElementById("cpRestante").textContent = formatearMoneda(restante);
+
+    const fecha = document.getElementById("cpFecha").value;
+    const cuenta = document.getElementById("cpCuenta").value;
+    const listo = restante === 0 && marcadas.length > 0 && !!fecha && /^\d{18}$/.test(cuenta) && monto > 0;
+
+    document.getElementById("btnAplicarPago").disabled = !listo;
+}
+
+async function enviarComprobante() {
+    const marcadas = Array.from(document.querySelectorAll(".invoxa-comp-factura-check:checked"))
+        .map(chk => Number(chk.dataset.codigo));
+
+    const formData = new FormData();
+    formData.append("archivo", comprobanteContexto.archivo);
+    formData.append("fecha", document.getElementById("cpFecha").value);
+    formData.append("monto_pagado", document.getElementById("cpMonto").value);
+    formData.append("cuenta", document.getElementById("cpCuenta").value);
+    formData.append("facturas", JSON.stringify(marcadas));
+    formData.append("num_usuario", obtenerSesion()?.num ?? "");
+
+    try {
+        await peticionJson(URL_API_PAGO, {
+            method: "PATCH",
+            body: formData, // sin Content-Type: el navegador pone el boundary de multipart
+        });
+
+        mostrarToast("Pago aplicado correctamente.", 'exito');
+        cerrarModalComprobante();
+        cargarFacturas(); // refresca la tabla para que se vean los nuevos estados "Pagada"
+    } catch (error) {
+        console.error("Error al aplicar el pago:", error);
+        mostrarToast("No se pudo aplicar el pago: " + error.message, 'error');
+    }
+}
+
+async function descargarComprobante(numFactura) {
+    try {
+        const respuesta = await fetch(URL_API_DESCARGAR_COMPROBANTE(numFactura));
+
+        if (respuesta.status === 404) {
+            const datos = await respuesta.json();
+            mostrarToast(datos.error || "Esta factura no tiene comprobante disponible.", 'error');
+            return;
+        }
+
+        if (!respuesta.ok) {
+            mostrarToast("No se pudo descargar el comprobante. Error: " + respuesta.status, 'error');
+            return;
+        }
+
+        const blob = await respuesta.blob();
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement("a");
+        enlace.href = url;
+        enlace.download = `comprobante_${numFactura}`;
+        enlace.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error("Error al descargar el comprobante:", error);
+        mostrarToast("No se pudo descargar el comprobante: " + error.message, 'error');
+    }
 }
