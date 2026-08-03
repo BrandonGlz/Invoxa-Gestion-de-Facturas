@@ -525,3 +525,116 @@
 .invoxa-btn-guardar:hover {
     background: #0f1830;
 }
+
+/* ---- Modal para subir comprobante de pago ---- */
+
+.invoxa-modal-card-comprobante {
+    max-width: 640px;
+    max-height: 88vh;
+    overflow-y: auto;
+}
+
+.invoxa-campo-ancho {
+    grid-column: 1 / -1;
+}
+
+.invoxa-comp-facturas {
+    margin-top: 20px;
+    border: 1px solid #e6e9ef;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.invoxa-comp-facturas-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 14px 16px;
+    background: #f7f8fb;
+    font-weight: 600;
+    color: #14213d;
+}
+
+.invoxa-comp-facturas-sub {
+    font-size: 12px;
+    font-weight: 500;
+    color: #8a8f9b;
+}
+
+.invoxa-comp-facturas-lista {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.invoxa-comp-factura-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid #eef1f8;
+    cursor: pointer;
+}
+
+.invoxa-comp-factura-item:hover {
+    background: #f7f8fb;
+}
+
+.invoxa-comp-factura-check {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--azul-primario);
+}
+
+.invoxa-comp-factura-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+}
+
+.invoxa-comp-factura-info strong {
+    color: #14213d;
+}
+
+.invoxa-comp-factura-info span {
+    font-size: 12px;
+    color: #8a8f9b;
+}
+
+.invoxa-comp-factura-monto {
+    font-size: 13px;
+    font-weight: 600;
+    color: #14213d;
+}
+
+.invoxa-comp-resumen {
+    margin-top: 16px;
+    padding: 16px;
+    background: #eef1f8;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.invoxa-comp-resumen-linea {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #4a5064;
+}
+
+.invoxa-comp-resumen-restante strong {
+    color: #1c7c3f;
+}
+
+/* Comprobante en el modal "Ver factura": es clickeable para descargar, a
+   diferencia de los indicadores de PDF/XML que solo muestran presencia. */
+.invoxa-det-archivo-icono--comprobante {
+    color: #2f6fb0;
+}
+
+#detArchivoComprobante {
+    cursor: pointer;
+}
