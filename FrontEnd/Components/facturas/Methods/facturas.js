@@ -512,8 +512,11 @@ async function abrirModalVerFactura(codigo) {
     // Archivos: cada uno se muestra solo si la factura realmente lo tiene.
     document.getElementById("detArchivoPdf").style.display = detalle.tiene_pdf ? "" : "none";
     document.getElementById("detArchivoXml").style.display = detalle.tiene_xml ? "" : "none";
-    document.getElementById("detArchivosVacio").hidden = detalle.tiene_pdf || detalle.tiene_xml;
+    document.getElementById("detArchivoComprobante").style.display = detalle.tiene_comprobante ? "" : "none";
+    document.getElementById("detArchivosVacio").hidden =
+        detalle.tiene_pdf || detalle.tiene_xml || detalle.tiene_comprobante;
 
+    facturaVerActual = codigo;
     document.getElementById("modalVerFactura").classList.add("invoxa-modal-abierto");
 }
 
@@ -526,6 +529,9 @@ function configurarModalVerFactura() {
 
     document.getElementById("btnCerrarModalVer").addEventListener("click", cerrarModalVerFactura);
     document.getElementById("btnRegresarVer").addEventListener("click", cerrarModalVerFactura);
+    document.getElementById("detArchivoComprobante").addEventListener("click", () => {
+        if (facturaVerActual) descargarComprobante(facturaVerActual);
+    });
 
     overlay.addEventListener("click", (e) => {
         if (e.target === overlay) cerrarModalVerFactura();
