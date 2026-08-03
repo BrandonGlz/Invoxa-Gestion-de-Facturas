@@ -119,6 +119,72 @@
     </div>
 </div>
 
+<!-- Modal para subir comprobante de pago -->
+<div class="invoxa-modal-overlay" id="modalComprobante">
+    <div class="invoxa-modal-card invoxa-modal-card-comprobante">
+        <button class="invoxa-modal-cerrar" id="btnCerrarModalComprobante" aria-label="Cerrar">&times;</button>
+
+        <div id="pasoComprobante1">
+            <button class="invoxa-modal-titulo-btn" type="button">Cargar comprobante de pago</button>
+
+            <div class="invoxa-dropzone" id="dropzoneComprobante">
+                <input type="file" id="inputComprobante" accept="image/*,application/pdf" hidden>
+                <img id="iconoCargarComprobante" class="invoxa-dropzone-icono" alt="Cargar comprobante">
+                <p class="invoxa-dropzone-texto">Arrastra y sube tu comprobante</p>
+            </div>
+        </div>
+
+        <div id="pasoComprobante2" hidden>
+            <h2 class="invoxa-form-titulo">Datos del pago — <span id="cpProveedorTitulo"></span></h2>
+
+            <div class="invoxa-form-grid">
+                <label class="invoxa-campo invoxa-form-campo">
+                    <span>Fecha de pago</span>
+                    <input type="date" id="cpFecha" required>
+                </label>
+
+                <label class="invoxa-campo invoxa-form-campo">
+                    <span>Monto pagado</span>
+                    <input type="number" id="cpMonto" step="0.01" min="0" required>
+                </label>
+
+                <label class="invoxa-campo invoxa-form-campo invoxa-campo-ancho">
+                    <span>Cuenta bancaria (CLABE, 18 dígitos)</span>
+                    <input type="text" id="cpCuenta" maxlength="18" pattern="\d{18}" required>
+                </label>
+            </div>
+
+            <div class="invoxa-comp-facturas">
+                <div class="invoxa-comp-facturas-header">
+                    <span>Facturas pendientes</span>
+                    <span class="invoxa-comp-facturas-sub" id="cpFacturasSub"></span>
+                </div>
+                <div class="invoxa-comp-facturas-lista" id="cpFacturasLista"></div>
+            </div>
+
+            <div class="invoxa-comp-resumen">
+                <div class="invoxa-comp-resumen-linea">
+                    <span>Total del comprobante</span>
+                    <strong id="cpTotalComprobante">$0.00</strong>
+                </div>
+                <div class="invoxa-comp-resumen-linea">
+                    <span>Facturas seleccionadas</span>
+                    <strong id="cpFacturasSeleccionadas">-$0.00</strong>
+                </div>
+                <div class="invoxa-comp-resumen-linea invoxa-comp-resumen-restante">
+                    <span>Restante por asignar</span>
+                    <strong id="cpRestante">$0.00</strong>
+                </div>
+            </div>
+
+            <div class="invoxa-form-acciones">
+                <button type="button" class="invoxa-btn invoxa-btn-secondary" id="btnCancelarComprobante">Cancelar</button>
+                <button type="button" class="invoxa-btn-guardar" id="btnAplicarPago" disabled>Aplicar pago</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal para ver detalle de una factura -->
 <div class="invoxa-modal-overlay" id="modalVerFactura">
     <div class="invoxa-modal-card invoxa-modal-card-detalle">
@@ -215,6 +281,15 @@
                                 </svg>
                             </span>
                             <span class="invoxa-det-archivo-nombre">XML</span>
+                        </div>
+                        <div class="invoxa-det-archivo" id="detArchivoComprobante">
+                            <span class="invoxa-det-archivo-icono invoxa-det-archivo-icono--comprobante">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path>
+                                    <path d="M14 3v5h5"></path>
+                                </svg>
+                            </span>
+                            <span class="invoxa-det-archivo-nombre">COMPROBANTE</span>
                         </div>
                     </div>
                     <span class="invoxa-det-archivos-vacio" id="detArchivosVacio" hidden>Sin archivos cargados</span>
