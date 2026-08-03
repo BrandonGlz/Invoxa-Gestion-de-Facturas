@@ -36,7 +36,9 @@ CREATE TABLE COMP_PAGO(
     num SERIAL PRIMARY KEY,
     fecha DATE NOT NULL,
     monto_pagado DECIMAL(10,2) NOT NULL,
-    cuenta CHAR(18) NOT NULL
+    cuenta CHAR(18) NOT NULL,
+    archivo BYTEA NOT NULL,
+    archivo_tipo VARCHAR(100) NOT NULL
 );
 
 CREATE TABLE SUCURSAL(

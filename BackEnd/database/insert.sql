@@ -32,9 +32,9 @@ INSERT INTO PERSONA (nombre_pila, prim_apell, seg_apell, correo) VALUES
 ('Elizabeth', 'Valdez', 'Anaya', '0322103834@ut-tijuana.edu.mx');
 
 -- Comprobantes de pago
-INSERT INTO COMP_PAGO (fecha, monto_pagado, cuenta) VALUES 
-('2026-06-14', 3240, '1234567890123456'),
-('2026-06-20', 890.40, '6549873210987654');
+INSERT INTO COMP_PAGO (fecha, monto_pagado, cuenta, archivo, archivo_tipo) VALUES
+('2026-06-14', 3240, '1234567890123456', decode('255044462d312e34', 'hex'), 'application/pdf'),
+('2026-06-20', 890.40, '6549873210987654', decode('255044462d312e34', 'hex'), 'application/pdf');
 
 -- Sucursales (sin columna codigo, esa no existe en la tabla)
 INSERT INTO SUCURSAL (nombre, rfc, num_celular, correo) VALUES 

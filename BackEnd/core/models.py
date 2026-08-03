@@ -49,6 +49,8 @@ class CompPago(models.Model):
     fecha = models.DateField()
     monto_pagado = models.DecimalField(max_digits=10, decimal_places=2, db_column='monto_pagado')
     cuenta = models.CharField(max_length=18)
+    archivo = models.BinaryField(db_column='archivo')
+    archivo_tipo = models.CharField(max_length=100, db_column='archivo_tipo')
 
     class Meta:
         db_table = 'comp_pago'
