@@ -23,6 +23,7 @@ from facturas.views import (
     PagoFacturaView,
     CargaFacturaXmlView,
     DescargaXmlFacturaView,
+    DescargaComprobanteFacturaView,
 )
 from proveedores.views import (
     ProveedoresListView,
@@ -69,6 +70,7 @@ urlpatterns = [
     path('facturas/pago/', PagoFacturaView.as_view(), name='facturas-pago'),
     path('facturas/cargar-xml/', CargaFacturaXmlView.as_view(), name='facturas-cargar-xml'),
     path('facturas/<int:num>/descargar-xml/', DescargaXmlFacturaView.as_view(), name='facturas-descargar-xml'),
+    path('facturas/<int:num>/descargar-comprobante/', DescargaComprobanteFacturaView.as_view(), name='facturas-descargar-comprobante'),
 
     path('proveedores/', ProveedoresListView.as_view(), name='proveedores-list'),
     path('proveedores/tabla/', ProveedoresDetalleListView.as_view(), name='proveedores-tabla'),

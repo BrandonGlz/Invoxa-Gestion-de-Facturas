@@ -42,7 +42,8 @@ class FacturasService:
                         WHERE c.proveedor = p.num
                         ORDER BY c.num LIMIT 1) AS emisor_correo,
                     (f.factura_pdf IS NOT NULL) AS tiene_pdf,
-                    (f.factura_xml IS NOT NULL) AS tiene_xml
+                    (f.factura_xml IS NOT NULL) AS tiene_xml,
+                    (f.comprobante IS NOT NULL) AS tiene_comprobante
                 FROM factura f
                 INNER JOIN proveedor p    ON f.proveedor = p.num
                 INNER JOIN edo_factura e  ON f.estado = e.codigo
