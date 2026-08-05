@@ -129,11 +129,16 @@
     color: #8a5cc0;
 }
 
-.invoxa-badge-rechazada,
-.invoxa-badge-vencida {
+.invoxa-badge-rechazada {
     background: #fdeaea;
     border: 1px solid #f3c4c4;
     color: #c0392b;
+}
+
+.invoxa-badge-vencida {
+    background: #f2ebe0;
+    border: 1px solid #ddc9a3;
+    color: #8a5a1f;
 }
 
 /* .invoxa-acciones-celda / .invoxa-btn-accion → StyleGeneral.css */

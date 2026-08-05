@@ -73,6 +73,16 @@ const cargarGraficaBarras = async () => {
     });
 };
 
+const COLOR_POR_ESTADO = {
+    'Recibida': '#2a4a7f',
+    'Autorizada': '#1f8a48',
+    'Pendiente de pago': '#a9781f',
+    'Pagada': '#8a5cc0',
+    'Rechazada': '#c0392b',
+    'Vencida': '#8a5a1f'
+};
+const COLOR_ESTADO_FALLBACK = '#9aa0ad';
+
 const cargarGraficaPastel = async () => {
     let data = await consumirApi(CONFIG.rutas.pastel);
     
@@ -94,7 +104,7 @@ const cargarGraficaPastel = async () => {
             labels: listaDatos.map(item => item.estado_factura || 'N/A'),
             datasets: [{
                 data: listaDatos.map(item => item.cantidad_facturas || 0),
-                backgroundColor: ['#6dd69a', '#b78fd1', '#f5c065'],
+                backgroundColor: listaDatos.map(item => COLOR_POR_ESTADO[item.estado_factura] || COLOR_ESTADO_FALLBACK),
                 borderWidth: 1
             }]
         },
