@@ -13,3 +13,8 @@ build/
 .vscode/
 
 .worktrees/
+
+__pycache__/
+*.pyc
+
+.superpowers/
