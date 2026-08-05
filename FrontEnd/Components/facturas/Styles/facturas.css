@@ -534,18 +534,21 @@
 }
 
 .invoxa-concepto-fila .invoxa-campo {
+    min-width: 0;
     font-size: 13px;
     font-weight: 600;
     color: #4a5064;
 }
 
 .invoxa-concepto-fila input {
+    width: 100%;
     padding: 10px 12px;
     border: 1px solid #d7dbe4;
     border-radius: 8px;
     font-size: 14px;
     color: #14213d;
     background: var(--color-blanco);
+    box-sizing: border-box;
 }
 
 .invoxa-concepto-fila input:focus {
