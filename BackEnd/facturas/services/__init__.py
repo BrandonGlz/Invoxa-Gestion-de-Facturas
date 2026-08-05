@@ -5,3 +5,5 @@ from .carga_xml_facturas_svc import registrar_factura_xml, parse_cfdi, CargaXmlE
 from .descargar_xml_svc import obtener_xml_factura
 from .descargar_pdf_svc import obtener_pdf_factura
 from .descargar_comprobante_svc import obtener_comprobante_factura
+from .xml_pendientes_svc import listar_xml_pendientes, obtener_xml_pendiente, descartar_xml_pendiente
+from .ingesta_correo_svc import procesar_bandeja_entrada

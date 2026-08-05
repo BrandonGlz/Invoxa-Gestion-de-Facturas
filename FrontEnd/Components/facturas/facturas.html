@@ -77,9 +77,14 @@
         <img src="/Invoxa/FrontEnd/Api/content/facturas/agregar.png" alt="Agregar">
         Agregar
     </button>
+
+    <button class="invoxa-btn invoxa-btn-secondary" id="btnTogglePendientesXml" type="button">
+        Pendientes de revisión
+        <span class="invoxa-badge-contador" id="badgePendientesXml" hidden>0</span>
+    </button>
 </div>
 
-<div class="invoxa-card invoxa-facturas-fondo">
+<div class="invoxa-card invoxa-facturas-fondo" id="cardFacturas">
     <div class="invoxa-facturas-silueta">
         <table class="invoxa-facturas-tabla">
             <thead>
@@ -94,6 +99,24 @@
                 </tr>
             </thead>
             <tbody id="facturasBody">
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="invoxa-card invoxa-facturas-fondo" id="cardPendientesXml" hidden>
+    <div class="invoxa-facturas-silueta">
+        <table class="invoxa-facturas-tabla">
+            <thead>
+                <tr>
+                    <th>Remitente</th>
+                    <th>Asunto</th>
+                    <th>Fecha</th>
+                    <th>Motivo</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="pendientesXmlBody">
             </tbody>
         </table>
     </div>

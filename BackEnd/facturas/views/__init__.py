@@ -5,3 +5,4 @@ from .carga_xml_facturas import CargaFacturaXmlView
 from .descargar_xml_factura import DescargaXmlFacturaView
 from .descargar_pdf_factura import DescargaPdfFacturaView
 from .descargar_comprobante import DescargaComprobanteFacturaView
+from .xml_pendientes import XmlPendientesListView, DescargaXmlPendienteView, DescartarXmlPendienteView
