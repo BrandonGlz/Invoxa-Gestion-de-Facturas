@@ -186,6 +186,12 @@
     color: #14213d;
 }
 
+.invoxa-btn-agregar-form {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+}
+
 /* ---- Modal de detalle de factura ---- */
 
 .invoxa-modal-card-detalle {
@@ -410,7 +416,6 @@
 }
 
 .invoxa-det-archivos-vacio {
-    display: block;
     font-size: 13px;
     color: #9aa0ad;
 }

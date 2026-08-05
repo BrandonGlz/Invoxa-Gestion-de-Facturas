@@ -1,4 +1,6 @@
-// Rutas base 
+import { mostrarToast } from "../../../Js/Alertas.js";
+
+// Rutas base
 const RUTA_ICONOS = "/Invoxa/FrontEnd/Api/content/facturas/";
 const URL_API = "http://localhost:8000/api/facturas/";
 const URL_API_INSERT = "http://localhost:8000/api/facturas/insert/";
@@ -8,6 +10,7 @@ const URL_API_CARGAR_XML = URL_API + "cargar-xml/";
 const URL_API_CONCEPTO = URL_API + "conceptos/";
 const URL_API_FACTURA_CONCEPTO = URL_API + "conceptos/asociar/";
 const URL_API_DESCARGAR_XML = (num) => `http://localhost:8000/api/facturas/${num}/descargar-xml/`;
+const URL_API_DESCARGAR_PDF = (num) => `http://localhost:8000/api/facturas/${num}/descargar-pdf/`;
 const URL_API_DETALLE = (num) => `${URL_API}${num}/`;
 const URL_API_PAGO = URL_API + "pago/";
 const URL_API_DESCARGAR_COMPROBANTE = (num) => `http://localhost:8000/api/facturas/${num}/descargar-comprobante/`;
@@ -216,12 +219,12 @@ async function descargarXml(numFactura) {
 
         if (respuesta.status === 404) {
             const datos = await respuesta.json();
-            alert(datos.error || "Esta factura no tiene XML disponible.");
+            mostrarToast(datos.error || "Esta factura no tiene XML disponible.", 'error');
             return;
         }
 
         if (!respuesta.ok) {
-            alert("No se pudo descargar el XML. Error: " + respuesta.status);
+            mostrarToast("No se pudo descargar el XML. Error: " + respuesta.status, 'error');
             return;
         }
 
@@ -234,8 +237,59 @@ async function descargarXml(numFactura) {
         URL.revokeObjectURL(url);
     } catch (error) {
         console.error("Error al descargar XML:", error);
-        alert("No se pudo descargar el XML: " + error.message);
+        mostrarToast("No se pudo descargar el XML: " + error.message, 'error');
     }
+}
+
+async function descargarPdf(numFactura) {
+    try {
+        const respuesta = await fetch(URL_API_DESCARGAR_PDF(numFactura));
+
+        if (respuesta.status === 404) {
+            const datos = await respuesta.json();
+            mostrarToast(datos.error || "Esta factura no tiene PDF disponible.", 'error');
+            return;
+        }
+
+        if (!respuesta.ok) {
+            mostrarToast("No se pudo descargar el PDF. Error: " + respuesta.status, 'error');
+            return;
+        }
+
+        const blob = await respuesta.blob();
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement("a");
+        enlace.href = url;
+        enlace.download = `factura_${numFactura}.pdf`;
+        enlace.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error("Error al descargar PDF:", error);
+        mostrarToast("No se pudo descargar el PDF: " + error.message, 'error');
+    }
+}
+
+// Botón de descargar de la fila: a diferencia del modal "ver factura" (donde
+// cada chip descarga un solo archivo puntual), este botón descarga todo lo
+// que la factura tenga cargado (XML y/o PDF), consultando primero el detalle
+// para saber cuáles existen sin lanzar descargas de archivos inexistentes.
+async function descargarArchivosFactura(numFactura) {
+    let detalle;
+    try {
+        detalle = await peticionJson(URL_API_DETALLE(numFactura));
+    } catch (error) {
+        console.error("Error al consultar los archivos de la factura:", error);
+        mostrarToast("No se pudo consultar los archivos de la factura: " + error.message, 'error');
+        return;
+    }
+
+    if (!detalle.tiene_xml && !detalle.tiene_pdf) {
+        mostrarToast("Esta factura no tiene XML ni PDF disponibles para descargar.", 'error');
+        return;
+    }
+
+    if (detalle.tiene_xml) await descargarXml(numFactura);
+    if (detalle.tiene_pdf) await descargarPdf(numFactura);
 }
 
 // Pintado de la tabla
@@ -406,7 +460,7 @@ function configurarEventos() {
         if (accion === "autorizar") {
             autorizarFactura(codigo);
         } else if (accion === "descargar") {
-            descargarXml(codigo);
+            descargarArchivosFactura(codigo);
         } else if (accion === "ver") {
             abrirModalVerFactura(codigo);
         } else if (accion === "subir-comprobante") {
@@ -417,7 +471,12 @@ function configurarEventos() {
     });
 
     obtenerElemento("btnAgregar")?.addEventListener("click", abrirModalCargarFactura);
-    obtenerElemento("btnAgregarForm")?.addEventListener("click", abrirModalAgregarForm);
+    // El botón vive dentro del modal de cargar archivo: cierra ese modal antes
+    // de abrir el del formulario manual para no dejar dos overlays abiertos.
+    obtenerElemento("btnAgregarForm")?.addEventListener("click", () => {
+        cerrarModalCargarFactura();
+        abrirModalAgregarForm();
+    });
 
     // Panel de filtros
     obtenerElemento("btnFiltro")?.addEventListener("click", (e) => {
@@ -529,6 +588,12 @@ function configurarModalVerFactura() {
 
     document.getElementById("btnCerrarModalVer").addEventListener("click", cerrarModalVerFactura);
     document.getElementById("btnRegresarVer").addEventListener("click", cerrarModalVerFactura);
+    document.getElementById("detArchivoPdf").addEventListener("click", () => {
+        if (facturaVerActual) descargarPdf(facturaVerActual);
+    });
+    document.getElementById("detArchivoXml").addEventListener("click", () => {
+        if (facturaVerActual) descargarXml(facturaVerActual);
+    });
     document.getElementById("detArchivoComprobante").addEventListener("click", () => {
         if (facturaVerActual) descargarComprobante(facturaVerActual);
     });

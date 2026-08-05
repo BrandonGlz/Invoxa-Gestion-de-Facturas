@@ -3,4 +3,5 @@ from .sp_facturas import SpFacturasView, ConceptoView, FacturaConceptoView
 from .update_facturas import AutorizarFacturaView, RechazarFacturaView, PagoFacturaView
 from .carga_xml_facturas import CargaFacturaXmlView
 from .descargar_xml_factura import DescargaXmlFacturaView
+from .descargar_pdf_factura import DescargaPdfFacturaView
 from .descargar_comprobante import DescargaComprobanteFacturaView
