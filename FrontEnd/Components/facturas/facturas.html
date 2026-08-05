@@ -335,11 +335,6 @@
         <form id="formAgregarFactura" class="invoxa-form-factura">
             <div class="invoxa-form-grid">
                 <label class="invoxa-campo invoxa-form-campo">
-                    <span>Descripción</span>
-                    <input type="text" id="fDescripcion" maxlength="50" required>
-                </label>
-
-                <label class="invoxa-campo invoxa-form-campo">
                     <span>Fecha de emisión</span>
                     <input type="date" id="fFechaEmision" required>
                 </label>
@@ -347,16 +342,6 @@
                 <label class="invoxa-campo invoxa-form-campo">
                     <span>Límite de pago</span>
                     <input type="date" id="fLimitePago" required>
-                </label>
-
-                <label class="invoxa-campo invoxa-form-campo">
-                    <span>Precio unitario</span>
-                    <input type="number" id="fPrecioUnitario" step="0.01" min="0" required>
-                </label>
-
-                <label class="invoxa-campo invoxa-form-campo">
-                    <span>Cantidad</span>
-                    <input type="number" id="fCantidad" step="1" min="1" required>
                 </label>
 
                 <label class="invoxa-campo invoxa-form-campo">
@@ -374,6 +359,34 @@
                         <option value="" disabled selected>Selecciona un proveedor</option>
                     </select>
                 </label>
+            </div>
+
+            <div class="invoxa-form-conceptos">
+                <div class="invoxa-form-conceptos-header">
+                    <span class="invoxa-form-conceptos-titulo">Conceptos</span>
+                    <button type="button" class="invoxa-btn invoxa-btn-secondary invoxa-btn-agregar-concepto" id="btnAgregarConcepto">+ Agregar concepto</button>
+                </div>
+
+                <div class="invoxa-form-conceptos-filas" id="conceptosFilas">
+                    <div class="invoxa-concepto-fila">
+                        <label class="invoxa-campo invoxa-concepto-descripcion">
+                            <span>Descripción</span>
+                            <input type="text" class="invoxa-concepto-input-descripcion" maxlength="50" required>
+                        </label>
+
+                        <label class="invoxa-campo invoxa-concepto-cantidad">
+                            <span>Cantidad</span>
+                            <input type="number" class="invoxa-concepto-input-cantidad" step="1" min="1" required>
+                        </label>
+
+                        <label class="invoxa-campo invoxa-concepto-precio">
+                            <span>Precio unitario</span>
+                            <input type="number" class="invoxa-concepto-input-precio" step="0.01" min="0" required>
+                        </label>
+
+                        <button type="button" class="invoxa-concepto-quitar" aria-label="Quitar concepto" disabled>&times;</button>
+                    </div>
+                </div>
             </div>
 
             <div class="invoxa-form-calculados">

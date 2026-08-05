@@ -150,14 +150,26 @@ async function enviarNuevaFactura() {
         return;
     }
 
-    const descripcion = document.getElementById("fDescripcion").value.trim();
-    const precioUnitario = parseFloat(document.getElementById("fPrecioUnitario").value);
-    const cantidad = parseInt(document.getElementById("fCantidad").value);
+    const renglones = obtenerFilasConcepto().map(fila => ({
+        descripcion: fila.descripcion.value.trim(),
+        cantidad: parseInt(fila.cantidad.value),
+        precioUnitario: parseFloat(fila.precio.value),
+    }));
+
+    // sp_insertar_factura ya no guarda precio_unitario/cantidad por separado
+    // (ver database/sp.sql): los usa solo para calcular sub_total/iva/total del
+    // encabezado. Con varios conceptos se le manda cantidad=1 y precio_unitario
+    // = suma de (cantidad * precio_unitario) de todos los renglones, para que
+    // ese total coincida con la suma real de las líneas insertadas después en
+    // FACTURA_CONCEPTO.
+    const subTotal = Math.round(
+        renglones.reduce((suma, renglon) => suma + renglon.cantidad * renglon.precioUnitario, 0) * 100
+    ) / 100;
 
     const datosFactura = {
         fecha_emision: document.getElementById("fFechaEmision").value,
-        precio_unitario: precioUnitario,
-        cantidad: cantidad,
+        precio_unitario: subTotal,
+        cantidad: 1,
         tasa_iva: parseFloat(document.getElementById("fTasaIva").value),
         limite_pago: document.getElementById("fLimitePago").value,
         estado: "REC", // toda factura nueva entra como "Recibida"
@@ -173,26 +185,30 @@ async function enviarNuevaFactura() {
             body: JSON.stringify(datosFactura),
         });
 
-        const concepto = await peticionJson(URL_API_CONCEPTO, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ descripcion }),
-        });
+        // Un concepto + su asociación por cada renglón capturado en el formulario.
+        for (const renglon of renglones) {
+            const concepto = await peticionJson(URL_API_CONCEPTO, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ descripcion: renglon.descripcion }),
+            });
 
-        await peticionJson(URL_API_FACTURA_CONCEPTO, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                factura: resultado.num,
-                concepto: concepto.num,
-                cantidad: cantidad,
-                precio_unitario: precioUnitario,
-            }),
-        });
+            await peticionJson(URL_API_FACTURA_CONCEPTO, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    factura: resultado.num,
+                    concepto: concepto.num,
+                    cantidad: renglon.cantidad,
+                    precio_unitario: renglon.precioUnitario,
+                }),
+            });
+        }
 
         console.log("Factura creada con número:", resultado.num);
         cerrarModalAgregarForm();
         document.getElementById("formAgregarFactura").reset();
+        reiniciarFilasConcepto();
         calcularValoresFactura();
         cargarFacturas(); // recarga la tabla con la nueva factura
     } catch (error) {
@@ -837,6 +853,7 @@ async function manejarArchivosSeleccionados(archivos) {
 //agregar factura campo por campo
 
 function abrirModalAgregarForm() {
+    reiniciarFilasConcepto();
     document.getElementById("modalAgregarForm").classList.add("invoxa-modal-abierto");
     calcularValoresFactura();
 }
@@ -845,9 +862,113 @@ function cerrarModalAgregarForm() {
     document.getElementById("modalAgregarForm").classList.remove("invoxa-modal-abierto");
 }
 
+// Construye un renglón de concepto (descripción/cantidad/precio unitario +
+// botón de quitar) con createElement/textContent, mismo criterio que
+// pintarFacturasComprobante y pintarConceptos en este mismo módulo.
+function crearFilaConcepto() {
+    const fila = document.createElement("div");
+    fila.className = "invoxa-concepto-fila";
+
+    const crearCampo = (claseCampo, etiqueta, inputConfig) => {
+        const campo = document.createElement("label");
+        campo.className = `invoxa-campo ${claseCampo}`;
+
+        const span = document.createElement("span");
+        span.textContent = etiqueta;
+
+        const input = document.createElement("input");
+        Object.assign(input, inputConfig);
+        input.required = true;
+
+        campo.appendChild(span);
+        campo.appendChild(input);
+        return campo;
+    };
+
+    const campoDescripcion = crearCampo("invoxa-concepto-descripcion", "Descripción", {
+        type: "text",
+        className: "invoxa-concepto-input-descripcion",
+        maxLength: 50,
+    });
+
+    const campoCantidad = crearCampo("invoxa-concepto-cantidad", "Cantidad", {
+        type: "number",
+        className: "invoxa-concepto-input-cantidad",
+        step: "1",
+        min: "1",
+    });
+
+    const campoPrecio = crearCampo("invoxa-concepto-precio", "Precio unitario", {
+        type: "number",
+        className: "invoxa-concepto-input-precio",
+        step: "0.01",
+        min: "0",
+    });
+
+    const btnQuitar = document.createElement("button");
+    btnQuitar.type = "button";
+    btnQuitar.className = "invoxa-concepto-quitar";
+    btnQuitar.setAttribute("aria-label", "Quitar concepto");
+    btnQuitar.textContent = "×";
+
+    fila.appendChild(campoDescripcion);
+    fila.appendChild(campoCantidad);
+    fila.appendChild(campoPrecio);
+    fila.appendChild(btnQuitar);
+
+    return fila;
+}
+
+// Lee los renglones de concepto actualmente en el formulario: un objeto por
+// fila con sus tres inputs, para que calcularValoresFactura/enviarNuevaFactura
+// no dupliquen la misma consulta al DOM.
+function obtenerFilasConcepto() {
+    return Array.from(document.querySelectorAll("#conceptosFilas .invoxa-concepto-fila")).map(fila => ({
+        descripcion: fila.querySelector(".invoxa-concepto-input-descripcion"),
+        cantidad: fila.querySelector(".invoxa-concepto-input-cantidad"),
+        precio: fila.querySelector(".invoxa-concepto-input-precio"),
+    }));
+}
+
+function agregarFilaConcepto() {
+    document.getElementById("conceptosFilas").appendChild(crearFilaConcepto());
+    actualizarBotonQuitarConcepto();
+    calcularValoresFactura();
+}
+
+// Siempre debe quedar al menos un renglón, así que el botón de quitar de la
+// última fila viene deshabilitado (ver actualizarBotonQuitarConcepto) y este
+// método nunca debería recibir esa fila, pero se valida de todos modos.
+function quitarFilaConcepto(fila) {
+    const contenedor = document.getElementById("conceptosFilas");
+    if (contenedor.children.length <= 1) return;
+
+    fila.remove();
+    actualizarBotonQuitarConcepto();
+    calcularValoresFactura();
+}
+
+// Deshabilita el botón de quitar cuando solo queda un renglón.
+function actualizarBotonQuitarConcepto() {
+    const filas = document.querySelectorAll("#conceptosFilas .invoxa-concepto-fila");
+    const soloUna = filas.length <= 1;
+    filas.forEach(fila => {
+        fila.querySelector(".invoxa-concepto-quitar").disabled = soloUna;
+    });
+}
+
+// Vuelve la lista de conceptos a un solo renglón vacío: al abrir el modal
+// desde cero y después de guardar una factura con éxito, para no arrastrar
+// renglones de una captura anterior.
+function reiniciarFilasConcepto() {
+    document.getElementById("conceptosFilas").replaceChildren(crearFilaConcepto());
+    actualizarBotonQuitarConcepto();
+}
+
 function configurarModalAgregarForm() {
     const overlay = document.getElementById("modalAgregarForm");
     const form = document.getElementById("formAgregarFactura");
+    const filasContenedor = document.getElementById("conceptosFilas");
 
     document.getElementById("btnCerrarModalForm").addEventListener("click", cerrarModalAgregarForm);
     document.getElementById("btnCancelarForm").addEventListener("click", cerrarModalAgregarForm);
@@ -856,10 +977,24 @@ function configurarModalAgregarForm() {
         if (e.target === overlay) cerrarModalAgregarForm();
     });
 
-    // Recalcular en vivo cada vez que cambian precio, cantidad o tasa de IVA
-    ["fPrecioUnitario", "fCantidad", "fTasaIva"].forEach(id => {
-        document.getElementById(id).addEventListener("input", calcularValoresFactura);
+    document.getElementById("btnAgregarConcepto").addEventListener("click", agregarFilaConcepto);
+
+    // Delegación de eventos sobre el contenedor: cubre tanto el renglón
+    // precargado como los que se agreguen después con "+ Agregar concepto".
+    filasContenedor.addEventListener("input", (e) => {
+        if (e.target.matches(".invoxa-concepto-input-cantidad, .invoxa-concepto-input-precio")) {
+            calcularValoresFactura();
+        }
     });
+
+    filasContenedor.addEventListener("click", (e) => {
+        const boton = e.target.closest(".invoxa-concepto-quitar");
+        if (boton) quitarFilaConcepto(boton.closest(".invoxa-concepto-fila"));
+    });
+
+    // Recalcular en vivo cuando cambia la tasa de IVA (único campo del monto
+    // que sigue siendo a nivel de formulario, no por renglón).
+    document.getElementById("fTasaIva").addEventListener("input", calcularValoresFactura);
 
     form.addEventListener("submit", (e) => {
         e.preventDefault();
@@ -868,11 +1003,14 @@ function configurarModalAgregarForm() {
 }
 
 function calcularValoresFactura() {
-    const precioUnitario = parseFloat(document.getElementById("fPrecioUnitario").value) || 0;
-    const cantidad = parseInt(document.getElementById("fCantidad").value) || 0;
     const tasaIva = parseFloat(document.getElementById("fTasaIva").value) || 0;
 
-    const subTotal = precioUnitario * cantidad;
+    const subTotal = obtenerFilasConcepto().reduce((suma, fila) => {
+        const cantidad = parseFloat(fila.cantidad.value) || 0;
+        const precioUnitario = parseFloat(fila.precio.value) || 0;
+        return suma + cantidad * precioUnitario;
+    }, 0);
+
     const iva = subTotal * tasaIva;
     const total = subTotal + iva;
 

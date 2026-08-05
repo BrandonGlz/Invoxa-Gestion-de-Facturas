@@ -492,6 +492,99 @@
     background: var(--color-blanco);
 }
 
+/* ---- Conceptos dinámicos del formulario de agregar factura ---- */
+
+.invoxa-form-conceptos {
+    margin-top: 20px;
+}
+
+.invoxa-form-conceptos-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.invoxa-form-conceptos-titulo {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4a5064;
+}
+
+.invoxa-btn-agregar-concepto {
+    padding: 6px 14px;
+    font-size: 13px;
+}
+
+.invoxa-form-conceptos-filas {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.invoxa-concepto-fila {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 10px;
+    align-items: end;
+    padding: 12px;
+    background: #f7f8fb;
+    border: 1px solid #e6e9ef;
+    border-radius: 10px;
+}
+
+.invoxa-concepto-fila .invoxa-campo {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4a5064;
+}
+
+.invoxa-concepto-fila input {
+    padding: 10px 12px;
+    border: 1px solid #d7dbe4;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #14213d;
+    background: var(--color-blanco);
+}
+
+.invoxa-concepto-fila input:focus {
+    outline: none;
+    border-color: #14213d;
+    background: var(--color-blanco);
+}
+
+.invoxa-concepto-quitar {
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 8px;
+    background: #fdeaea;
+    color: #c0392b;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.invoxa-concepto-quitar:hover:not(:disabled) {
+    background: #f9d2d2;
+}
+
+.invoxa-concepto-quitar:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .invoxa-concepto-fila {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .invoxa-concepto-descripcion {
+        grid-column: 1 / -1;
+    }
+}
+
 .invoxa-form-calculados {
     display: flex;
     gap: 12px;
