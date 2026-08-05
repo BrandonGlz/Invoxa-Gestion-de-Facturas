@@ -9,6 +9,9 @@ const URL_API_CONCEPTO = URL_API + "conceptos/";
 const URL_API_FACTURA_CONCEPTO = URL_API + "conceptos/asociar/";
 const URL_API_DESCARGAR_XML = (num) => `http://localhost:8000/api/facturas/${num}/descargar-xml/`;
 const URL_API_DETALLE = (num) => `${URL_API}${num}/`;
+const URL_API_XML_PENDIENTES = URL_API + "xml-pendientes/";
+const URL_API_DESCARGAR_XML_PENDIENTE = (num) => `${URL_API_XML_PENDIENTES}${num}/descargar/`;
+const URL_API_DESCARTAR_XML_PENDIENTE = (num) => `${URL_API_XML_PENDIENTES}${num}/descartar/`;
 
 // Íconos usados en los botones de acción de cada fila.
 // Agrupados en un solo objeto para no repetir RUTA_ICONOS una y otra vez.
@@ -64,6 +67,7 @@ export function init() {
     configurarEventos();
     cargarFacturas();
     cargarProveedores();
+    cargarXmlPendientes();
 }
 
 // Llamadas a la API
@@ -225,6 +229,131 @@ async function descargarXml(numFactura) {
     } catch (error) {
         console.error("Error al descargar XML:", error);
         alert("No se pudo descargar el XML: " + error.message);
+    }
+}
+
+// Escapa texto que viene de una fuente no confiable (ej. remitente/asunto de
+// un correo externo) antes de insertarlo en el DOM vía innerHTML.
+function escaparHtml(texto) {
+    const div = document.createElement("div");
+    div.textContent = texto ?? "";
+    return div.innerHTML;
+}
+
+async function cargarXmlPendientes() {
+    try {
+        const respuesta = await fetch(URL_API_XML_PENDIENTES);
+
+        if (!respuesta.ok) {
+            throw new Error("La API respondió con error: " + respuesta.status);
+        }
+
+        const datos = await respuesta.json();
+        pintarTablaPendientes(Array.isArray(datos) ? datos : []);
+    } catch (error) {
+        console.error("Error al cargar XML pendientes:", error);
+        pintarTablaPendientes([]);
+    }
+}
+
+function pintarTablaPendientes(lista) {
+    const badge = document.getElementById("badgePendientesXml");
+    if (badge) {
+        badge.hidden = lista.length === 0;
+        badge.textContent = lista.length;
+    }
+
+    const cuerpo = document.getElementById("pendientesXmlBody");
+    if (!cuerpo) return;
+    cuerpo.innerHTML = "";
+
+    if (lista.length === 0) {
+        cuerpo.innerHTML = `
+            <tr>
+                <td colspan="5" style="text-align:center; padding:30px; color:#8a8f9b;">
+                    No hay XML pendientes de revisión.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    lista.forEach(pendiente => {
+        const fila = document.createElement("tr");
+        fila.innerHTML = `
+            <td>${escaparHtml(pendiente.remitente)}</td>
+            <td>${escaparHtml(pendiente.asunto)}</td>
+            <td>${formatearFecha(pendiente.fecha_recepcion)}</td>
+            <td>${escaparHtml(pendiente.motivo_error)}</td>
+            <td>
+                <div class="invoxa-acciones-celda">
+                    <button class="invoxa-btn-accion invoxa-btn-secondary" data-accion="descargar-pendiente" data-num="${pendiente.num}">
+                        <img src="${ICONOS.descargar}" alt="descargar">
+                    </button>
+                    <button class="invoxa-btn-accion invoxa-btn-rechazar" data-accion="descartar-pendiente" data-num="${pendiente.num}" aria-label="Descartar">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            </td>
+        `;
+        cuerpo.appendChild(fila);
+    });
+}
+
+async function descargarXmlPendiente(num) {
+    try {
+        const respuesta = await fetch(URL_API_DESCARGAR_XML_PENDIENTE(num));
+
+        if (!respuesta.ok) {
+            const datos = await respuesta.json().catch(() => ({}));
+            alert(datos.error || "No se pudo descargar el XML.");
+            return;
+        }
+
+        const blob = await respuesta.blob();
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement("a");
+        enlace.href = url;
+        enlace.download = `pendiente_${num}.xml`;
+        enlace.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error("Error al descargar XML pendiente:", error);
+        alert("No se pudo descargar el XML: " + error.message);
+    }
+}
+
+async function descartarXmlPendiente(num) {
+    try {
+        const respuesta = await fetch(URL_API_DESCARTAR_XML_PENDIENTE(num), { method: "PATCH" });
+
+        if (!respuesta.ok) {
+            const datos = await respuesta.json().catch(() => ({}));
+            alert(datos.error || "No se pudo descartar el pendiente.");
+            return;
+        }
+
+        cargarXmlPendientes();
+    } catch (error) {
+        console.error("Error al descartar XML pendiente:", error);
+        alert("No se pudo descartar el pendiente: " + error.message);
+    }
+}
+
+function toggleVistaPendientesXml() {
+    const cardFacturas = document.getElementById("cardFacturas");
+    const cardPendientes = document.getElementById("cardPendientesXml");
+    if (!cardFacturas || !cardPendientes) return;
+
+    const mostrandoPendientes = !cardPendientes.hidden;
+    cardPendientes.hidden = mostrandoPendientes;
+    cardFacturas.hidden = !mostrandoPendientes;
+
+    if (!mostrandoPendientes) {
+        cargarXmlPendientes();
     }
 }
 
@@ -406,6 +535,22 @@ function configurarEventos() {
 
     obtenerElemento("btnAgregar")?.addEventListener("click", abrirModalCargarFactura);
     obtenerElemento("btnAgregarForm")?.addEventListener("click", abrirModalAgregarForm);
+
+    obtenerElemento("btnTogglePendientesXml")?.addEventListener("click", toggleVistaPendientesXml);
+
+    obtenerElemento("pendientesXmlBody")?.addEventListener("click", (e) => {
+        const boton = e.target.closest(".invoxa-btn-accion");
+        if (!boton) return;
+
+        const accion = boton.dataset.accion;
+        const num = boton.dataset.num;
+
+        if (accion === "descargar-pendiente") {
+            descargarXmlPendiente(num);
+        } else if (accion === "descartar-pendiente") {
+            descartarXmlPendiente(num);
+        }
+    });
 
     // Panel de filtros
     obtenerElemento("btnFiltro")?.addEventListener("click", (e) => {

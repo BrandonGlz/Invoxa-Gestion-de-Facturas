@@ -10,10 +10,15 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
@@ -162,6 +167,11 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = '0323105925@ut-tijuana.edu.mx'
 EMAIL_HOST_PASSWORD = 'gheb ytwn qscb bwyb'
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+
+# Cuenta dedicada (solo lectura, IMAP) para la ingesta automática de facturas
+# XML por correo. Credenciales en BackEnd/.env (no versionado).
+GMAIL_INGESTA_USER = os.environ.get('GMAIL_INGESTA_USER')
+GMAIL_INGESTA_APP_PASSWORD = os.environ.get('GMAIL_INGESTA_APP_PASSWORD')
 
 CORS_ALLOWED_ORIGINS = [
     'http://localhost',

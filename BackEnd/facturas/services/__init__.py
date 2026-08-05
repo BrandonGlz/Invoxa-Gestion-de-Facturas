@@ -3,3 +3,5 @@ from .sp_facturas_svc import SpFacturasService
 from .update_facturas_svc import AutorizarService, RechazarService, PagoService
 from .carga_xml_facturas_svc import registrar_factura_xml, parse_cfdi, CargaXmlError
 from .descargar_xml_svc import obtener_xml_factura
+from .xml_pendientes_svc import listar_xml_pendientes, obtener_xml_pendiente, descartar_xml_pendiente
+from .ingesta_correo_svc import procesar_bandeja_entrada

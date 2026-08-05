@@ -189,3 +189,16 @@ class FacturaConcepto(models.Model):
 
     class Meta:
         db_table = 'factura_concepto'
+
+
+class FacturaXmlPendiente(models.Model):
+    num = models.AutoField(primary_key=True)
+    remitente = models.CharField(max_length=255)
+    asunto = models.CharField(max_length=255, null=True, blank=True)
+    fecha_recepcion = models.DateTimeField()
+    motivo_error = models.CharField(max_length=500, db_column='motivo_error')
+    xml = models.BinaryField()
+    estado = models.CharField(max_length=20, default='pendiente')
+
+    class Meta:
+        db_table = 'factura_xml_pendiente'
