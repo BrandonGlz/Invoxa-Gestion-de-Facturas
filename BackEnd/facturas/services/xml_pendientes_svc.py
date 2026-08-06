@@ -1,5 +1,7 @@
 from django.db import connection
 
+from core.utils.db import dictfetchall
+
 
 def listar_xml_pendientes():
     """
@@ -15,10 +17,7 @@ def listar_xml_pendientes():
             ORDER BY fecha_recepcion DESC
             """
         )
-        columnas = [col[0] for col in cursor.description]
-        filas = cursor.fetchall()
-
-    return [dict(zip(columnas, fila)) for fila in filas]
+        return dictfetchall(cursor)
 
 
 def obtener_xml_pendiente(num):

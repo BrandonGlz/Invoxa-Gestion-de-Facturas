@@ -17,6 +17,8 @@ from lxml import etree
 from django.conf import settings
 from django.db import connection
 
+from core.errors import ServiceError
+
 
 # Namespaces del CFDI 4.0.
 NS = {
@@ -28,13 +30,9 @@ NS = {
 TOLERANCIA_MONTOS = Decimal('1')
 
 
-class CargaXmlError(Exception):
+class CargaXmlError(ServiceError):
     """Error de negocio con código HTTP asociado para que la view lo mapee."""
-
-    def __init__(self, mensaje, status=400):
-        super().__init__(mensaje)
-        self.mensaje = mensaje
-        self.status = status
+    pass
 
 
 def _a_decimal(valor):

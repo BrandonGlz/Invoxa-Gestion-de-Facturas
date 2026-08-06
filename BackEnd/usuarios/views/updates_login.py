@@ -2,8 +2,6 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.core.cache import cache
-from core.utils.mailer import enviar_codigo
-from core.utils.codigo_store import codigos_recuperacion
 from ..services import RecuperarService
 
 class ActualizarContraView(APIView):

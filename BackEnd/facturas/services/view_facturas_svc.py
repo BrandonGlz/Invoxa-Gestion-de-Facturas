@@ -1,14 +1,14 @@
 from django.db import connection
 
+from core.utils.db import dictfetchall
+
 class FacturasService:
     @staticmethod
     def get_facturas():
         with connection.cursor() as cursor:
             cursor.execute('SELECT * FROM "VW_Facturas";')
 
-            columns = [col[0] for col in cursor.description]
-
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+            return dictfetchall(cursor)
 
     @staticmethod
     def get_factura_detalle(num):
@@ -73,10 +73,7 @@ class FacturasService:
                 """,
                 [num],
             )
-            columnas_conceptos = [col[0] for col in cursor.description]
-            detalle["conceptos"] = [
-                dict(zip(columnas_conceptos, row)) for row in cursor.fetchall()
-            ]
+            detalle["conceptos"] = dictfetchall(cursor)
 
         detalle["receptor"] = None
         return detalle

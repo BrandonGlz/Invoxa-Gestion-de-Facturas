@@ -1,10 +1,8 @@
 import logging
 
-from apscheduler.schedulers.background import BackgroundScheduler
+from core.scheduler import obtener_scheduler
 
 logger = logging.getLogger(__name__)
-
-_scheduler = None
 
 
 def _tick():
@@ -16,11 +14,8 @@ def _tick():
 
 
 def iniciar():
-    global _scheduler
-    if _scheduler is not None:
-        return  # ya está corriendo, no duplicar
-
-    _scheduler = BackgroundScheduler(daemon=True)
-    _scheduler.add_job(_tick, 'interval', minutes=1, id='reportes_programados', max_instances=1)
-    _scheduler.start()
-    logger.info('[reportes.scheduler] Iniciado — revisa programaciones cada minuto.')
+    scheduler = obtener_scheduler()
+    if scheduler.get_job('reportes_programados') is not None:
+        return  # ya está registrado, no duplicar
+    scheduler.add_job(_tick, 'interval', minutes=1, id='reportes_programados', max_instances=1)
+    logger.info('[reportes.scheduler] Job registrado — revisa programaciones cada minuto.')

@@ -1,5 +1,7 @@
 from django.db import connection
 
+from core.utils.db import dictfetchall
+
 # El contenedor de Postgres de desarrollo solo tiene el locale en_US.utf8 instalado
 # (no hay es_MX.utf8/es_ES.utf8), así que "FMMonth" de VW_Grafica_Barras siempre
 # devuelve el nombre del mes en inglés sin importar lc_time; se traduce acá en vez
@@ -24,19 +26,15 @@ class KpiService:
     def get_kpi_facturas():
         with connection.cursor() as cursor:
             cursor.execute('SELECT * FROM "VW_Dashboard_KPI";')
-            
-            columns = [col[0] for col in cursor.description]
-            
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+            return dictfetchall(cursor)
     
     @staticmethod
     def get_grafica_barras():
         with connection.cursor() as cursor:
             cursor.execute('SELECT * FROM "VW_Grafica_Barras";')
 
-            columns = [col[0] for col in cursor.description]
-
-            filas = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            filas = dictfetchall(cursor)
 
             for fila in filas:
                 mes_en = (fila.get('mes') or '').strip().capitalize()
@@ -49,7 +47,5 @@ class KpiService:
         with connection.cursor() as cursor:
             cursor.execute('SELECT * FROM "VW_Grafica_Pastel";')
 
-            columns = [col[0] for col in cursor.description]
-            
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+            return dictfetchall(cursor)
         

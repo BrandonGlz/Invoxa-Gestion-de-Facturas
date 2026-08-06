@@ -1,8 +1,8 @@
-from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
+from core.utils.archivos import respuesta_archivo
 from ..services import obtener_comprobante_factura
 
 
@@ -28,6 +28,4 @@ class DescargaComprobanteFacturaView(APIView):
         archivo_bytes, archivo_tipo = resultado
         extension = archivo_tipo.split('/')[-1] if archivo_tipo else 'bin'
 
-        respuesta = HttpResponse(archivo_bytes, content_type=archivo_tipo)
-        respuesta['Content-Disposition'] = f'attachment; filename="comprobante_{num}.{extension}"'
-        return respuesta
+        return respuesta_archivo(archivo_bytes, archivo_tipo, f'comprobante_{num}.{extension}')

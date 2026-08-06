@@ -1,5 +1,7 @@
 from django.db import connection
 
+from core.utils.db import dictfetchall
+
 class RecuperarService:
 
     @staticmethod
@@ -12,8 +14,7 @@ class RecuperarService:
                 WHERE p.correo = %s
             """
             cursor.execute(query, [correo])
-            columns = [col[0] for col in cursor.description]
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+            return dictfetchall(cursor)
 
     @staticmethod
     def actualizar_contrasena(num_usuario, nueva_contra):

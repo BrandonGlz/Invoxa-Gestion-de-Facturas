@@ -4,12 +4,12 @@ from datetime import date
 from django.db import connection
 from openpyxl import Workbook
 
+from core.errors import ServiceError
+from core.utils.db import dictfetchall
 
-class GenerarReporteError(Exception):
-    def __init__(self, mensaje, status=400):
-        super().__init__(mensaje)
-        self.mensaje = mensaje
-        self.status = status
+
+class GenerarReporteError(ServiceError):
+    pass
 
 
 COLUMNAS_DETALLE = [
@@ -73,8 +73,7 @@ def _obtener_detalle(fecha_desde, fecha_hasta, proveedores):
             """,
             [fecha_desde, fecha_hasta, proveedores],
         )
-        columnas = [col[0] for col in cursor.description]
-        return [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
+        return dictfetchall(cursor)
 
 
 def _construir_xlsx(filas):

@@ -1,5 +1,7 @@
 from django.db import connection
 
+from core.utils.db import dictfetchall
+
 class LoginService:
     @staticmethod
     def validar_credenciales(nombre, contrasena):
@@ -19,8 +21,7 @@ class LoginService:
                 WHERE u.nombre = %s AND u."contraseña" = %s AND u.estado = 'HAB';
             '''
             cursor.execute(query, [nombre, contrasena])
-            columns = [col[0] for col in cursor.description]
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+            return dictfetchall(cursor)
 
     @staticmethod
     def registrar_acceso(num_usuario):
@@ -34,7 +35,6 @@ class LoginService:
             cursor.execute(query, [correo])
             
             if cursor.description:
-                columns = [col[0] for col in cursor.description]
-                return [dict(zip(columns, row)) for row in cursor.fetchall()]
+                return dictfetchall(cursor)
             return []
         

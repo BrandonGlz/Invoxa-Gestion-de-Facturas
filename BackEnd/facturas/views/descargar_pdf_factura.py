@@ -1,8 +1,8 @@
-from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
+from core.utils.archivos import respuesta_archivo
 from ..services import obtener_pdf_factura
 
 
@@ -25,6 +25,4 @@ class DescargaPdfFacturaView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        respuesta = HttpResponse(pdf_bytes, content_type='application/pdf')
-        respuesta['Content-Disposition'] = f'attachment; filename="factura_{num}.pdf"'
-        return respuesta
+        return respuesta_archivo(pdf_bytes, 'application/pdf', f'factura_{num}.pdf')

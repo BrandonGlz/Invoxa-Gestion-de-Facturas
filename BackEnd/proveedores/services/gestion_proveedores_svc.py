@@ -1,11 +1,10 @@
 from django.db import connection
 
+from core.errors import ServiceError
 
-class ProveedorError(Exception):
-    def __init__(self, mensaje, status=400):
-        super().__init__(mensaje)
-        self.mensaje = mensaje
-        self.status = status
+
+class ProveedorError(ServiceError):
+    pass
 
 
 class GestionProveedoresService:

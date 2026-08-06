@@ -54,10 +54,11 @@ sola app `core` monolítica:
   apps: `models.py` (una clase por tabla de Postgres, mapeada con `db_table`/`db_column`
   explícitos — las tablas/columnas están en español, snake_case, ej. `factura`,
   `fecha_emision`; existe sobre todo para describir la forma de las tablas, casi nada pasa
-  por el ORM), `serializers.py` (`ModelSerializer`s de DRF, poco usados hoy), `admin.py`,
-  `migrations/`, y `utils/` (`mailer.py` envía correos vía `yagmail`/Gmail SMTP;
-  `codigo_store.py` es un diccionario en memoria para códigos de recuperación de contraseña,
-  no persistido, se reinicia con el servidor).
+  por el ORM), `admin.py`, `migrations/` (squashado a un único `0001_initial.py`), y `utils/`
+  con helpers compartidos: `scheduler.py` (un solo `BackgroundScheduler` de APScheduler para
+  todo el proceso), `db.py` (`dictfetchall` para convertir cursores a listas de dicts),
+  `archivos.py` (`obtener_columna_binaria`, `respuesta_archivo` para descargas), `errors.py`
+  (clase base `ServiceError` para excepciones de negocio).
 - **`api/`** — tampoco tiene lógica propia; solo `urls.py`, que importa las views de cada app
   de módulo y registra ahí **todos** los `path()` de `/api/...` (reemplaza lo que antes era
   `core/urls.py`). Se monta en `django_invoxa/urls.py` vía `path('api/', include('api.urls'))`.
@@ -88,12 +89,12 @@ Toda app de módulo con funcionalidad sigue el mismo patrón:
 | App | Estado |
 |---|---|
 | `dashboard` | KPIs y gráficas (`KpiFacturasView`, `GraficaBarrasView`, `GraficaPastelView`) |
-| `facturas` | Listado/detalle, alta manual (+ conceptos), autorizar, carga y descarga de XML |
+| `facturas` | Listado/detalle, alta manual (+ conceptos), autorizar, pagos (comprobante + PDF descargables), carga/descarga de XML, ingesta IMAP (incompleta) |
 | `proveedores` | Listado (`ProveedoresListView`); antes vivía junto con facturas, se separó por ser módulo propio del frontend |
 | `usuarios` | Login, recuperar contraseña y actualizar contraseña (flujo por correo con código) |
 | `perfil` | Ver/editar datos personales y cambiar contraseña estando logueado |
 | `reportes` | KPIs, tabla, generación/programación de `.xlsx` y descarga |
-| `historial` | App registrada, `views/`/`services/` **vacíos** — pendiente de implementar |
+| `historial` | Auditoría de movimientos: KPI y listado (`KpiHistorialView`, `HistorialDetalleListView`). BD separada (`invoxa_movimientos_db`). Ya consumido por `facturas` en cada mutación de estado. |
 | `configuracion` | App registrada, `views/`/`services/` **vacíos** — pendiente de implementar |
 
 ## Base de datos (`BackEnd/database/*.sql`)
@@ -118,6 +119,17 @@ migraciones de Django.
 > anotar en el reporte/commit que debe aplicarse a mano** a cualquier BD existente. No hay
 > runner de migraciones para esto. Ver la regla de base de datos en `1-reglas.md`.
 
+### Segunda conexión Postgres: `invoxa_movimientos_db`
+
+El módulo `historial` usa una base de datos Postgres separada llamada **`invoxa_movimientos_db`**
+(alias de conexión `'movimientos'` en `DATABASES` de `settings.py`), esquema en
+`BackEnd/database_movimientos/` (mismo patrón de archivos `.sql` que `database/`).
+
+`HistorialMovimientoService` en `historial/services/` registra un movimiento en cada mutación
+de estado en `facturas` (inserción, autorización, rechazo, pago, etc.) vía `CALL
+sp_registrar_movimiento(...)`. Los endpoints de `historial` consultan esa auditoría; `facturas`
+las consume internamente sin exponerlas al frontend fuera de los logs.
+
 ## Carga de facturas por XML (CFDI)
 
 `facturas/services/carga_xml_facturas_svc.py` parsea facturas XML CFDI 4.0 con `lxml`. Está
@@ -135,20 +147,40 @@ directamente a la respuesta.
 > diferidos a propósito (sin dedup por UUID, sin columnas folio/serie, CFDI multi-concepto
 > colapsados en una línea sintética, sin ingesta IMAP). Están fuera de alcance a propósito.
 
-## Detalle de factura y descarga de XML
+## Detalle de factura y descargas
 
-Rutas de lectura complementarias a la ingesta CFDI, ambas en la app `facturas` e indexadas
+Rutas de lectura complementarias a la ingesta CFDI, todas en la app `facturas` e indexadas
 por `factura.num`:
 
 - `GET /api/facturas/<num>/` (`FacturaDetalleView` → `FacturasService.get_factura_detalle`)
   devuelve el detalle completo (encabezado, emisor/proveedor, conceptos, banderas
-  `tiene_pdf`/`tiene_xml`) que alimenta el modal de "ver factura". 404 si no existe. El
-  receptor **no** se almacena en la BD (Invoxa siempre es el receptor fijo del CFDI), así que
-  ese campo siempre vuelve `None`/vacío.
+  `tiene_pdf`/`tiene_xml`/`tiene_comprobante`) que alimenta el modal de "ver factura". 404 si
+  no existe. El receptor **no** se almacena en la BD (Invoxa siempre es el receptor fijo del
+  CFDI), así que ese campo siempre vuelve `None`/vacío.
 - `GET /api/facturas/<num>/descargar-xml/` (`DescargaXmlFacturaView` →
-  `facturas/services/descargar_xml_svc.py`) devuelve los bytes originales del CFDI
-  almacenados en `factura.factura_xml` como adjunto `application/xml`. 404 si la factura no
-  existe o no tiene XML.
+  `facturas/services/descargar_xml_svc.py`) devuelve los bytes del CFDI original
+  (`factura.factura_xml`) como adjunto `application/xml`. 404 si no existe o no tiene XML.
+- `GET /api/facturas/<num>/descargar-pdf/` (`DescargaPdfFacturaView` →
+  `facturas/services/descargar_pdf_svc.py`) devuelve el PDF (`factura.factura_pdf`) como
+  adjunto `application/pdf`. 404 si no existe o no tiene PDF.
+- `GET /api/facturas/<num>/descargar-comprobante/` (`DescargarComprobanteView` →
+  `facturas/services/descargar_comprobante_svc.py`) devuelve el comprobante de pago
+  (`comp_pago.archivo`) como adjunto `application/pdf` (MIME detectado según
+  `comp_pago.archivo_tipo`). 404 si no existe pago con comprobante.
+
+## Pago de facturas
+
+Asistente de 2 pasos **en la UI** (paso 1: subir archivo del comprobante; paso 2: capturar
+fecha/monto/cuenta y el checklist de facturas "Autorizadas" del mismo proveedor a cubrir —
+el monto debe cuadrar exacto con la suma seleccionada) que se resuelve en una sola llamada al
+backend:
+
+- `PATCH /api/facturas/pago/` (`PagoFacturaView` → `PagoService.registrar_pago`) recibe
+  `multipart/form-data` (archivo del comprobante + `fecha`/`monto_pagado`/`cuenta` +
+  `facturas` (lista) + `num_usuario`). Valida proveedor único, monto exacto y estado
+  "Autorizada"; crea el registro `comp_pago` (columnas `archivo` BYTEA, `archivo_tipo`
+  VARCHAR) y actualiza las facturas cubiertas. Lanza `PagoError` (hereda de `ServiceError`,
+  ver `core/errors.py`) si hay problemas.
 
 ## Perfil de usuario
 
@@ -206,19 +238,23 @@ propósito**, para poder divergir su lógica más adelante (permisos, etc.) sin 
 
 ### Scheduler para diario/semanal
 
-`reportes/scheduler.py` corre un `BackgroundScheduler` de APScheduler **dentro del proceso**
-de Django (no depende de cron ni del Task Scheduler del SO), arrancado desde `reportes/apps.py`
-(`ReportesConfig.ready()`, con guard de `RUN_MAIN`/`sys.argv` para no duplicarse por el
-autoreloader de `runserver`).
+El scheduler corre un `BackgroundScheduler` de APScheduler **dentro del proceso** de Django
+(no depende de cron ni del Task Scheduler del SO). Está centralizado en `core/scheduler.py`
+(`obtener_scheduler()`) y se arranca desde los `apps.py` de `reportes` y `facturas` vía
+`scheduler.iniciar()`, con guard de `RUN_MAIN`/`sys.argv` para no duplicarse por el
+autoreloader de `runserver`.
 
-Cada minuto llama a `ejecutar_programaciones_pendientes()`, que revisa `PROGRAMACION_REPORTE`
-y dispara las que les toca hoy (diario siempre, semanal solo su `dia_semana`) y no se hayan
-corrido hoy (`ultima_ejecucion`). El rango generado es "1 día atrás" (diario) o "7 días atrás"
-(semanal) hasta hoy, reutilizando la lógica de `generar_reporte_svc.py`.
+Jobs registrados:
+- **`reportes_programados`** — cada minuto, revisa `PROGRAMACION_REPORTE` y dispara las que
+  les toca hoy (diario siempre, semanal solo su `dia_semana`) y no se hayan corrido hoy
+  (`ultima_ejecucion`). El rango es "1 día atrás" (diario) o "7 días atrás" (semanal) hasta
+  hoy, reutilizando `generar_reporte_svc.py`.
+- **`ingesta_correo_facturas`** — cada N minutos (configurable), verifica buzón IMAP e ingesta
+  XML CFDI no duplicados (ver `facturas/services/ingesta_correo_svc.py`).
 
-`manage.py ejecutar_reportes_programados` corre lo mismo a mano — útil para probar sin
-esperar al scheduler, o como alternativa si se prefiere engancharlo a cron en vez del
-scheduler en proceso.
+`manage.py ejecutar_reportes_programados` corre el job `reportes_programados` a mano — útil
+para probar sin esperar al scheduler, o como alternativa si se prefiere engancharlo a cron en
+vez del scheduler en proceso.
 
 ## Autenticación y CORS
 

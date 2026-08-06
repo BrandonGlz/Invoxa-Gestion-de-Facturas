@@ -2,6 +2,9 @@ from decimal import Decimal
 
 from django.db import connection
 
+from core.errors import ServiceError
+from core.utils.db import dictfetchall
+
 
 class AutorizarService:
 
@@ -45,13 +48,9 @@ class RechazarService:
             return dict(zip(columns, fila))
 
 
-class PagoError(Exception):
+class PagoError(ServiceError):
     """Error de negocio con código HTTP asociado, mismo patrón que CargaXmlError."""
-
-    def __init__(self, mensaje, status=400):
-        super().__init__(mensaje)
-        self.mensaje = mensaje
-        self.status = status
+    pass
 
 
 class PagoService:
@@ -124,5 +123,4 @@ class PagoService:
                 """,
                 [num_comprobante, facturas],
             )
-            columnas = [col[0] for col in cursor.description]
-            return [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
+            return dictfetchall(cursor)

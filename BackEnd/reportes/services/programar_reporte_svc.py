@@ -2,6 +2,8 @@ from datetime import datetime, timedelta
 
 from django.db import connection
 
+from core.utils.db import dictfetchall
+
 from .generar_reporte_svc import _generar_reporte_con_fechas, GenerarReporteError
 
 FRECUENCIAS_VALIDAS = ("diario", "semanal")
@@ -105,8 +107,7 @@ def _obtener_programaciones_activas(hora_actual):
             """,
             [hora_actual],
         )
-        columnas = [col[0] for col in cursor.description]
-        return [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
+        return dictfetchall(cursor)
 
 
 def _obtener_proveedores_programacion(num_programacion):

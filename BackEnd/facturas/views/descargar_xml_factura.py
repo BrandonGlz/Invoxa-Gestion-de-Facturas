@@ -1,8 +1,8 @@
-from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
+from core.utils.archivos import respuesta_archivo
 from ..services import obtener_xml_factura
 
 
@@ -25,6 +25,4 @@ class DescargaXmlFacturaView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        respuesta = HttpResponse(xml_bytes, content_type='application/xml')
-        respuesta['Content-Disposition'] = f'attachment; filename="factura_{num}.xml"'
-        return respuesta
+        return respuesta_archivo(xml_bytes, 'application/xml', f'factura_{num}.xml')

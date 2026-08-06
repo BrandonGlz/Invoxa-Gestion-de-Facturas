@@ -1,4 +1,4 @@
-import { mostrarToast } from "../../../Js/Alertas.js";
+import { mostrarToast, mostrarConfirmacion } from "../../../Js/Alertas.js";
 
 // Rutas base
 const RUTA_ICONOS = "/Invoxa/FrontEnd/Api/content/facturas/";
@@ -233,60 +233,43 @@ async function autorizarFactura(numFactura) {
     }
 }
 
-async function descargarXml(numFactura) {
+// Descarga el archivo que devuelve `url` como blob y dispara el guardado
+// con `nombreArchivo`. `mensajeSinArchivo` se muestra si el backend
+// responde 404 (el archivo no existe todavía).
+async function descargarArchivo(url, nombreArchivo, mensajeSinArchivo) {
     try {
-        const respuesta = await fetch(URL_API_DESCARGAR_XML(numFactura));
+        const respuesta = await fetch(url);
 
         if (respuesta.status === 404) {
-            const datos = await respuesta.json();
-            mostrarToast(datos.error || "Esta factura no tiene XML disponible.", 'error');
+            const datos = await respuesta.json().catch(() => ({}));
+            mostrarToast(datos.error || mensajeSinArchivo, 'error');
             return;
         }
 
         if (!respuesta.ok) {
-            mostrarToast("No se pudo descargar el XML. Error: " + respuesta.status, 'error');
+            mostrarToast(`No se pudo descargar el archivo. Error: ${respuesta.status}`, 'error');
             return;
         }
 
         const blob = await respuesta.blob();
-        const url = URL.createObjectURL(blob);
+        const objectUrl = URL.createObjectURL(blob);
         const enlace = document.createElement("a");
-        enlace.href = url;
-        enlace.download = `factura_${numFactura}.xml`;
+        enlace.href = objectUrl;
+        enlace.download = nombreArchivo;
         enlace.click();
-        URL.revokeObjectURL(url);
+        URL.revokeObjectURL(objectUrl);
     } catch (error) {
-        console.error("Error al descargar XML:", error);
-        mostrarToast("No se pudo descargar el XML: " + error.message, 'error');
+        console.error(`Error al descargar ${nombreArchivo}:`, error);
+        mostrarToast(`No se pudo descargar el archivo: ${error.message}`, 'error');
     }
 }
 
+async function descargarXml(numFactura) {
+    await descargarArchivo(URL_API_DESCARGAR_XML(numFactura), `factura_${numFactura}.xml`, "Esta factura no tiene XML disponible.");
+}
+
 async function descargarPdf(numFactura) {
-    try {
-        const respuesta = await fetch(URL_API_DESCARGAR_PDF(numFactura));
-
-        if (respuesta.status === 404) {
-            const datos = await respuesta.json();
-            mostrarToast(datos.error || "Esta factura no tiene PDF disponible.", 'error');
-            return;
-        }
-
-        if (!respuesta.ok) {
-            mostrarToast("No se pudo descargar el PDF. Error: " + respuesta.status, 'error');
-            return;
-        }
-
-        const blob = await respuesta.blob();
-        const url = URL.createObjectURL(blob);
-        const enlace = document.createElement("a");
-        enlace.href = url;
-        enlace.download = `factura_${numFactura}.pdf`;
-        enlace.click();
-        URL.revokeObjectURL(url);
-    } catch (error) {
-        console.error("Error al descargar PDF:", error);
-        mostrarToast("No se pudo descargar el PDF: " + error.message, 'error');
-    }
+    await descargarArchivo(URL_API_DESCARGAR_PDF(numFactura), `factura_${numFactura}.pdf`, "Esta factura no tiene PDF disponible.");
 }
 
 // Botón de descargar de la fila: a diferencia del modal "ver factura" (donde
@@ -384,42 +367,30 @@ function pintarTablaPendientes(lista) {
 }
 
 async function descargarXmlPendiente(num) {
-    try {
-        const respuesta = await fetch(URL_API_DESCARGAR_XML_PENDIENTE(num));
-
-        if (!respuesta.ok) {
-            const datos = await respuesta.json().catch(() => ({}));
-            alert(datos.error || "No se pudo descargar el XML.");
-            return;
-        }
-
-        const blob = await respuesta.blob();
-        const url = URL.createObjectURL(blob);
-        const enlace = document.createElement("a");
-        enlace.href = url;
-        enlace.download = `pendiente_${num}.xml`;
-        enlace.click();
-        URL.revokeObjectURL(url);
-    } catch (error) {
-        console.error("Error al descargar XML pendiente:", error);
-        alert("No se pudo descargar el XML: " + error.message);
-    }
+    await descargarArchivo(URL_API_DESCARGAR_XML_PENDIENTE(num), `pendiente_${num}.xml`, "No se pudo descargar el XML.");
 }
 
 async function descartarXmlPendiente(num) {
+    const confirmado = await mostrarConfirmacion(
+        "Esta acción no se puede deshacer. ¿Descartar este XML pendiente de revisión?",
+        { titulo: "Descartar XML pendiente" }
+    );
+    if (!confirmado) return;
+
     try {
         const respuesta = await fetch(URL_API_DESCARTAR_XML_PENDIENTE(num), { method: "PATCH" });
 
         if (!respuesta.ok) {
             const datos = await respuesta.json().catch(() => ({}));
-            alert(datos.error || "No se pudo descartar el pendiente.");
+            mostrarToast(datos.error || "No se pudo descartar el pendiente.", 'error');
             return;
         }
 
+        mostrarToast("XML pendiente descartado.", 'exito');
         cargarXmlPendientes();
     } catch (error) {
         console.error("Error al descartar XML pendiente:", error);
-        alert("No se pudo descartar el pendiente: " + error.message);
+        mostrarToast("No se pudo descartar el pendiente: " + error.message, 'error');
     }
 }
 
@@ -1312,29 +1283,5 @@ async function enviarComprobante() {
 }
 
 async function descargarComprobante(numFactura) {
-    try {
-        const respuesta = await fetch(URL_API_DESCARGAR_COMPROBANTE(numFactura));
-
-        if (respuesta.status === 404) {
-            const datos = await respuesta.json();
-            mostrarToast(datos.error || "Esta factura no tiene comprobante disponible.", 'error');
-            return;
-        }
-
-        if (!respuesta.ok) {
-            mostrarToast("No se pudo descargar el comprobante. Error: " + respuesta.status, 'error');
-            return;
-        }
-
-        const blob = await respuesta.blob();
-        const url = URL.createObjectURL(blob);
-        const enlace = document.createElement("a");
-        enlace.href = url;
-        enlace.download = `comprobante_${numFactura}`;
-        enlace.click();
-        URL.revokeObjectURL(url);
-    } catch (error) {
-        console.error("Error al descargar el comprobante:", error);
-        mostrarToast("No se pudo descargar el comprobante: " + error.message, 'error');
-    }
+    await descargarArchivo(URL_API_DESCARGAR_COMPROBANTE(numFactura), `comprobante_${numFactura}`, "Esta factura no tiene comprobante disponible.");
 }
