@@ -1,4 +1,5 @@
 {
+  "agent": "planeador",
   "worktree": {
     "bgIsolation": "none"
   }
