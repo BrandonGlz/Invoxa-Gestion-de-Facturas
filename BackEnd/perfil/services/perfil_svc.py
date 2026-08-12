@@ -1,6 +1,7 @@
 from django.db import connection
 
 from core.errors import ServiceError
+from core.utils.contrasenas import verificar_contrasena, hashear_contrasena
 
 
 class PerfilError(ServiceError):
@@ -50,15 +51,20 @@ class PerfilService:
 
     @staticmethod
     def actualizar_contrasena(num_usuario, contrasena_actual, contrasena_nueva):
+        # La contraseña actual se verifica aqui y no en el SP: al estar
+        # hasheada no se puede comparar dentro de SQL (cada hash lleva sal).
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT "contraseña" FROM usuario WHERE num = %s', [num_usuario])
+            fila = cursor.fetchone()
+
+        if fila is None or not verificar_contrasena(contrasena_actual, fila[0]):
+            raise PerfilError('La contraseña actual no es correcta.', 401)
+
         with connection.cursor() as cursor:
             cursor.execute(
-                "CALL sp_actualizar_contrasena_perfil(%s,%s,%s,%s);",
-                [num_usuario, contrasena_actual, contrasena_nueva, None],
+                "CALL sp_actualizar_contrasena_perfil(%s,%s,%s);",
+                [num_usuario, hashear_contrasena(contrasena_nueva), None],
             )
             fila = cursor.fetchone()
 
-        actualizado = bool(fila[0]) if fila else False
-        if not actualizado:
-            raise PerfilError('La contraseña actual no es correcta.', 401)
-
-        return actualizado
+        return bool(fila[0]) if fila else False

@@ -4,6 +4,8 @@ from django.db import connection
 
 from core.utils.db import dictfetchall
 
+from notificaciones.services import crear_notificacion
+
 from .generar_reporte_svc import _generar_reporte_con_fechas, GenerarReporteError
 
 FRECUENCIAS_VALIDAS = ("diario", "semanal")
@@ -155,7 +157,7 @@ def ejecutar_programaciones_pendientes(ahora=None):
         proveedores = _obtener_proveedores_programacion(programacion['num'])
 
         try:
-            _generar_reporte_con_fechas(
+            resultado = _generar_reporte_con_fechas(
                 programacion['frecuencia'],
                 programacion['alcance'],
                 fecha_desde,
@@ -164,5 +166,18 @@ def ejecutar_programaciones_pendientes(ahora=None):
                 programacion['usuario'],
             )
             _marcar_ejecutada(programacion['num'], hoy)
+
+            if programacion['alcance'] == 'personal':
+                crear_notificacion(
+                    'REPORTE', 'Reporte generado',
+                    f'Tu reporte {resultado["nombre"]} está listo.',
+                    'reportes', resultado['num'], num_usuario=programacion['usuario'],
+                )
+            else:
+                crear_notificacion(
+                    'REPORTE', 'Reporte generado',
+                    f'El reporte {resultado["nombre"]} está listo.',
+                    'reportes', resultado['num'], roles=['ADM', 'GDA'],
+                )
         except GenerarReporteError as exc:
             print(f'[reportes.scheduler] Programación {programacion["num"]}: {exc.mensaje}')

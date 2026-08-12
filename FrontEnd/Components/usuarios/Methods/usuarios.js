@@ -1,3 +1,8 @@
+import { mostrarToast } from "../../../Js/Alertas.js";
+import { escaparHtml } from "../../../Js/Escapar.js";
+import { formatearFechaHoraLocal } from "../../../Js/Fechas.js";
+import { mensajeErrorSeguro } from "../../../Js/Errores.js";
+
 const URL_API_KPIS = "http://localhost:8000/api/kpis/usuarios/";
 const URL_API_TABLA = "http://localhost:8000/api/usuarios/tabla/";
 const URL_API_PERSONA = "http://localhost:8000/api/usuarios/persona/";
@@ -7,6 +12,10 @@ const URL_API_USUARIO = (num) => `http://localhost:8000/api/usuarios/${num}/`;
 const ESPERA_ENTRE_PERSONA_Y_USUARIO_MS = 2000;
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Usuarios que trae cada página de la API. El backend pagina por offset y el
+// buscador sigue trabajando en el cliente, sobre lo que ya se descargó.
+const TAMANO_PAGINA = 50;
+
 const ICONOS = {
     editar: "/Invoxa/FrontEnd/Api/content/usuarios/editar.png",
 };
@@ -14,22 +23,47 @@ const ICONOS = {
 let usuariosCompletos = [];
 let numUsuarioEditando = null;
 
+// Paginación: última página traída, si el servidor dice que quedan más, y una
+// bandera para no disparar dos peticiones encimadas con doble clic.
+let paginaUsuarios = 0;
+let hayMasUsuarios = false;
+let cargandoUsuarios = false;
+
 function esperar(ms) {
     return new Promise(resolver => setTimeout(resolver, ms));
 }
 
+// Ruta de login, la misma que usa Js/Main.js cuando no hay sesión activa.
+const RUTA_LOGIN = "/Invoxa/FrontEnd/Components/login/login.html";
+
 async function peticionJson(url, opciones) {
-    const respuesta = await fetch(url, opciones);
+    // credentials:'include' manda la cookie de sesión del backend; sin ella
+    // todas las llamadas responderían 401.
+    const respuesta = await fetch(url, { ...opciones, credentials: 'include' });
+
+    // 401: la sesión del servidor caducó (o nunca existió). No hay nada que
+    // mostrar, se limpia el rastro local y se vuelve al login.
+    if (respuesta.status === 401) {
+        sessionStorage.removeItem('invoxa_session');
+        window.location.replace(RUTA_LOGIN);
+        throw new Error("Tu sesión expiró.");
+    }
+
     const tipoContenido = respuesta.headers.get("content-type") || "";
 
     if (!tipoContenido.includes("application/json")) {
-        throw new Error(`El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`);
+        throw new Error(mensajeErrorSeguro(
+            respuesta.status,
+            `El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`
+        ));
     }
 
     const resultado = await respuesta.json();
 
     if (!respuesta.ok) {
-        throw new Error(resultado.error || "Ocurrió un error inesperado en el servidor.");
+        // mensajeErrorSeguro deja pasar los mensajes de negocio (400/403/404) y
+        // reemplaza los de 5xx, que pueden traer una traza del backend.
+        throw new Error(mensajeErrorSeguro(respuesta.status, resultado.error));
     }
 
     return resultado;
@@ -48,7 +82,7 @@ async function cargarKpis() {
     let info = null;
 
     try {
-        const respuesta = await fetch(URL_API_KPIS);
+        const respuesta = await fetch(URL_API_KPIS, { credentials: 'include' });
         if (!respuesta.ok) throw new Error("La API de KPIs respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
@@ -60,19 +94,64 @@ async function cargarKpis() {
     pintarKpis(info);
 }
 
-async function cargarUsuarios() {
+// Trae una página de usuarios. Con `reiniciar` (el caso normal: primera carga o
+// recarga tras guardar) descarta lo que había y pide la página 1; sin él,
+// concatena la siguiente página a lo que ya está en memoria.
+async function cargarUsuarios({ reiniciar = true } = {}) {
+    if (cargandoUsuarios) return;
+    cargandoUsuarios = true;
+
+    if (reiniciar) {
+        usuariosCompletos = [];
+        paginaUsuarios = 0;
+        hayMasUsuarios = false;
+    }
+
+    const pagina = paginaUsuarios + 1;
+
     try {
-        const respuesta = await fetch(URL_API_TABLA);
+        const respuesta = await fetch(
+            `${URL_API_TABLA}?pagina=${pagina}&tamano_pagina=${TAMANO_PAGINA}`,
+            { credentials: 'include' },
+        );
         if (!respuesta.ok) throw new Error("La API de usuarios respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
-        usuariosCompletos = Array.isArray(datos) ? datos : [];
+        const resultados = Array.isArray(datos?.resultados) ? datos.resultados : [];
+
+        usuariosCompletos = usuariosCompletos.concat(resultados);
+        paginaUsuarios = pagina;
+        hayMasUsuarios = Boolean(datos?.hay_mas);
     } catch (error) {
         console.error("Error al cargar usuarios:", error);
-        usuariosCompletos = [];
+        hayMasUsuarios = false;
+    } finally {
+        cargandoUsuarios = false;
     }
 
-    pintarTabla(usuariosCompletos);
+    // Se repinta con aplicarBusqueda y no con pintarTabla directo para que, al
+    // traer una página nueva, siga respetándose lo que haya escrito el usuario
+    // en el buscador.
+    aplicarBusqueda();
+    actualizarBotonCargarMas();
+}
+
+function actualizarBotonCargarMas() {
+    const boton = document.getElementById("btnCargarMasUsuarios");
+    if (!boton) return;
+
+    boton.hidden = !hayMasUsuarios;
+    boton.disabled = cargandoUsuarios;
+    boton.textContent = cargandoUsuarios ? "Cargando…" : "Cargar más usuarios";
+}
+
+async function cargarMasUsuarios() {
+    const boton = document.getElementById("btnCargarMasUsuarios");
+    if (boton) {
+        boton.disabled = true;
+        boton.textContent = "Cargando…";
+    }
+    await cargarUsuarios({ reiniciar: false });
 }
 
 // Pintado
@@ -84,21 +163,6 @@ function pintarKpis(info) {
     document.getElementById("kpiUsuariosActivos").textContent = kpis.activos ?? 0;
     document.getElementById("kpiHabilitados").textContent = kpis.habilitados ?? 0;
     document.getElementById("kpiDeshabilitados").textContent = kpis.deshabilitados ?? 0;
-}
-
-function formatearUltimoAcceso(valor) {
-    if (!valor) return "Nunca";
-
-    // El backend guarda y sirve en UTC (TIME_ZONE='UTC'); si el string no
-    // trae designador de zona, el navegador lo tomaría como si ya fuera
-    // hora local, adelantando/atrasando la hora mostrada.
-    const traeZonaHoraria = /[zZ]|[+-]\d{2}:?\d{2}$/.test(valor);
-    const fecha = new Date(traeZonaHoraria ? valor : `${valor}Z`);
-    if (Number.isNaN(fecha.getTime())) return "Nunca";
-
-    const fechaTexto = fecha.toLocaleDateString("es-MX", { year: "numeric", month: "2-digit", day: "2-digit" });
-    const horaTexto = fecha.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
-    return `${fechaTexto} ${horaTexto}`;
 }
 
 function pintarTabla(lista) {
@@ -120,12 +184,12 @@ function pintarTabla(lista) {
         const fila = document.createElement("tr");
 
         fila.innerHTML = `
-            <td>${usuario.usuario ?? ""}</td>
-            <td>${usuario.nombre ?? ""}</td>
-            <td>${formatearUltimoAcceso(usuario.ultimo_acceso)}</td>
-            <td>${usuario.correo ?? ""}</td>
+            <td>${escaparHtml(usuario.usuario)}</td>
+            <td>${escaparHtml(usuario.nombre)}</td>
+            <td>${formatearFechaHoraLocal(usuario.ultimo_acceso)}</td>
+            <td>${escaparHtml(usuario.correo)}</td>
             <td>${obtenerBadgeEstado(usuario.estado)}</td>
-            <td>${usuario.rol ?? ""}</td>
+            <td>${escaparHtml(usuario.rol)}</td>
             <td>
                 <div class="invoxa-acciones-celda">
                     ${crearBotonEditar(usuario.num)}
@@ -139,7 +203,7 @@ function pintarTabla(lista) {
 
 function obtenerBadgeEstado(estado) {
     const clase = estado === "Habilitado" ? "invoxa-badge-verde" : "invoxa-badge-rojo";
-    return `<span class="invoxa-badge-estado ${clase}">${estado ?? ""}</span>`;
+    return `<span class="invoxa-badge-estado ${clase}">${escaparHtml(estado)}</span>`;
 }
 
 function crearBotonEditar(numUsuario) {
@@ -217,7 +281,7 @@ async function abrirModalEditar(numUsuario) {
         document.getElementById("usuarioModalOverlay").classList.add("invoxa-modal-abierto");
     } catch (error) {
         console.error("Error al cargar el usuario:", error);
-        alert("No se pudo cargar el usuario: " + error.message);
+        mostrarToast("No se pudo cargar el usuario: " + error.message, "error");
     }
 }
 
@@ -237,22 +301,22 @@ async function guardarUsuario() {
     const contrasenaActual = document.getElementById("uContrasenaActual").value.trim();
 
     if (!nombrePila || !primApell || !segApell || !correo) {
-        alert("Completa nombre, apellidos y correo del usuario.");
+        mostrarToast("Completa nombre, apellidos y correo del usuario.", "error");
         return;
     }
 
     if (!validarCampoCorreo(correoInput)) {
-        alert("Revisa el formato del correo.");
+        mostrarToast("Revisa el formato del correo.", "error");
         return;
     }
 
     if (!numUsuarioEditando && !contrasena) {
-        alert("Asigna una contraseña para el usuario nuevo.");
+        mostrarToast("Asigna una contraseña para el usuario nuevo.", "error");
         return;
     }
 
     if (numUsuarioEditando && contrasena && !contrasenaActual) {
-        alert("Para cambiar la contraseña debes confirmar la contraseña actual del usuario.");
+        mostrarToast("Para cambiar la contraseña debes confirmar la contraseña actual del usuario.", "error");
         return;
     }
 
@@ -295,7 +359,7 @@ async function guardarUsuario() {
         cargarUsuarios();
     } catch (error) {
         console.error("Error al guardar el usuario:", error);
-        alert("No se pudo guardar el usuario: " + error.message);
+        mostrarToast("No se pudo guardar el usuario: " + error.message, "error");
     } finally {
         botonGuardar.disabled = false;
         botonGuardar.textContent = textoOriginal;
@@ -327,6 +391,7 @@ function configurarModalUsuario() {
 
 function configurarEventos() {
     document.getElementById("usuariosBuscar")?.addEventListener("input", aplicarBusqueda);
+    document.getElementById("btnCargarMasUsuarios")?.addEventListener("click", cargarMasUsuarios);
 
     document.getElementById("usuariosTableBody")?.addEventListener("click", (e) => {
         const boton = e.target.closest(".invoxa-btn-accion");

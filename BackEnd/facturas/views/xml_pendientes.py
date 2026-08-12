@@ -2,11 +2,13 @@ from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 
+from notificaciones.services import crear_notificacion
 from ..services import descartar_xml_pendiente, listar_xml_pendientes, obtener_xml_pendiente
 
 
-class XmlPendientesListView(APIView):
+class XmlPendientesListView(RolRequeridoMixin, APIView):
     """
     Lista los XML recibidos por correo que no se pudieron registrar
     automáticamente (estado='pendiente').
@@ -16,6 +18,8 @@ class XmlPendientesListView(APIView):
       200 - lista de pendientes (puede ser vacía)
     """
 
+    roles_permitidos = ['ADM', 'GGL']
+
     def get(self, request):
         try:
             return Response(listar_xml_pendientes(), status=status.HTTP_200_OK)
@@ -23,7 +27,7 @@ class XmlPendientesListView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class DescargaXmlPendienteView(APIView):
+class DescargaXmlPendienteView(RolRequeridoMixin, APIView):
     """
     Devuelve el XML original como archivo descargable.
     GET /api/facturas/xml-pendientes/<num>/descargar/
@@ -32,6 +36,8 @@ class DescargaXmlPendienteView(APIView):
       200 - XML devuelto como application/xml
       404 - el pendiente no existe
     """
+
+    roles_permitidos = ['ADM', 'GGL']
 
     def get(self, request, num):
         xml_bytes = obtener_xml_pendiente(num)
@@ -42,12 +48,18 @@ class DescargaXmlPendienteView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        crear_notificacion(
+            'DESCARGA', 'Archivo descargado',
+            f'Se descargó el XML pendiente {num}.', 'pendientes', num,
+            num_usuario=request.session.get('num'),
+        )
+
         respuesta = HttpResponse(xml_bytes, content_type='application/xml')
         respuesta['Content-Disposition'] = f'attachment; filename="pendiente_{num}.xml"'
         return respuesta
 
 
-class DescartarXmlPendienteView(APIView):
+class DescartarXmlPendienteView(RolRequeridoMixin, APIView):
     """
     Marca un pendiente como descartado (ya fue atendido manualmente).
     PATCH /api/facturas/xml-pendientes/<num>/descartar/
@@ -56,6 +68,8 @@ class DescartarXmlPendienteView(APIView):
       200 - descartado
       404 - no existe o ya estaba descartado
     """
+
+    roles_permitidos = ['ADM', 'GGL']
 
     def patch(self, request, num):
         try:

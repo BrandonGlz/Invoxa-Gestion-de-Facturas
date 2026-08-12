@@ -6,9 +6,28 @@
     </div>
 
     <div class="header-right">
-        <button class="btn-notificacion">
-            <img src="/Invoxa/FrontEnd/Api/header/notificaciones.png" alt="Notificaciones" class="icono-notificacion">
-        </button>
+        <div class="notificaciones-container">
+            <button class="btn-notificacion" id="btn-notificaciones-toggle">
+                <img src="/Invoxa/FrontEnd/Api/header/notificaciones.png" alt="Notificaciones" class="icono-notificacion">
+                <span class="invoxa-badge-contador invoxa-badge-notificaciones" id="badgeNotificaciones" hidden>0</span>
+            </button>
+
+            <div class="dropdown-notificaciones" id="dropdown-notificaciones">
+                <div class="dropdown-header dropdown-header-notificaciones">
+                    <span class="notificaciones-titulo">Notificaciones</span>
+                    <span class="notificaciones-contador" id="notificacionesContador">0 nuevas</span>
+                </div>
+                <hr>
+                <div class="dropdown-body dropdown-body-notificaciones" id="listaNotificaciones">
+                    <p class="notificaciones-vacio">Cargando…</p>
+                </div>
+                <hr>
+                <div class="dropdown-footer dropdown-footer-notificaciones">
+                    <button type="button" class="notificaciones-link" id="btnMarcarTodasLeidas">Marcar todas como leídas</button>
+                    <a href="#historial" class="notificaciones-link" id="btnVerTodas">Ver todas</a>
+                </div>
+            </div>
+        </div>
 
         <div class="perfil-container">
             <button class="btn-perfil" id="btn-perfil-toggle">
@@ -34,7 +53,7 @@
                         <img src="/Invoxa/FrontEnd/Api/header/mi_perfil.png" alt="Mi perfil" class="icono-dropdown">
                         <span>Mi perfil</span>
                     </a>
-                    <a href="#configuracion" class="dropdown-item">
+                    <a href="#configuracion" class="dropdown-item" id="enlace-configuracion">
                         <img src="/Invoxa/FrontEnd/Api/header/configuraciones.png" alt="Configuraciones" class="icono-dropdown">
                         <span>Configuraciones</span>
                     </a>

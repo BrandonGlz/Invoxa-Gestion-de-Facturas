@@ -1,61 +1,60 @@
 <link rel="stylesheet" href="/Invoxa/FrontEnd/Components/dashboard/Styles/dashboard.css">
 
-<div class="invoxa-dashboard-kpi">
-    <div class="kpi-card kpi-azul">
-        <div class="kpi-top">
-            <span class="kpi-title">Total de facturas</span>
-            <span class="kpi-icon">
-                <img src="/Invoxa/FrontEnd/Api/content/dashboard/totalFacturas.png" alt="Total facturas">
-            </span>
+<div class="invoxa-dashboard-page">
+    <div class="invoxa-dashboard-kpi">
+        <div class="kpi-card kpi-azul">
+            <div class="kpi-top">
+                <span class="kpi-title">Total de facturas</span>
+                <span class="kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/dashboard/totalFacturas.png" alt="Total facturas">
+                </span>
+            </div>
+            <p class="kpi-value" id="kpi-total">0</p>
         </div>
-        <p class="kpi-value" id="kpi-total">0</p>
+
+        <div class="kpi-card kpi-naranja">
+            <div class="kpi-top">
+                <span class="kpi-title">Facturas pendientes</span>
+                <span class="kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/dashboard/facturasPendientes.png" alt="Facturas pendientes">
+                </span>
+            </div>
+            <p class="kpi-value" id="kpi-pendientes">0</p>
+        </div>
+
+        <div class="kpi-card kpi-verde">
+            <div class="kpi-top">
+                <span class="kpi-title">Facturas pagadas</span>
+                <span class="kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/dashboard/facturasPagadas.png" alt="Facturas pagadas">
+                </span>
+            </div>
+            <p class="kpi-value" id="kpi-pagadas">0</p>
+        </div>
+
+        <div class="kpi-card kpi-morado">
+            <div class="kpi-top">
+                <span class="kpi-title">Dinero invertido</span>
+                <span class="kpi-icon">
+                    <img src="/Invoxa/FrontEnd/Api/content/dashboard/dineroInvertido.png" alt="Dinero invertido">
+                </span>
+            </div>
+            <p class="kpi-value" id="kpi-invertido">$0</p>
+        </div>
     </div>
 
-    <div class="kpi-card kpi-naranja">
-        <div class="kpi-top">
-            <span class="kpi-title">Facturas pendientes</span>
-            <span class="kpi-icon">
-                <img src="/Invoxa/FrontEnd/Api/content/dashboard/facturasPendientes.png" alt="Facturas pendientes">
-            </span>
+    <div class="invoxa-dashboard-charts">
+        <div class="chart-card">
+            <h3 class="chart-title">Facturas por mes</h3>
+            <div class="chart-wrap">
+                <canvas id="graficaBarras"></canvas>
+            </div>
         </div>
-        <p class="kpi-value" id="kpi-pendientes">0</p>
-    </div>
-
-    <div class="kpi-card kpi-verde">
-        <div class="kpi-top">
-            <span class="kpi-title">Facturas pagadas</span>
-            <span class="kpi-icon">
-                <img src="/Invoxa/FrontEnd/Api/content/dashboard/facturasPagadas.png" alt="Facturas pagadas">
-            </span>
+        <div class="chart-card">
+            <h3 class="chart-title">Estado de facturas</h3>
+            <div class="chart-wrap">
+                <canvas id="graficaPastel"></canvas>
+            </div>
         </div>
-        <p class="kpi-value" id="kpi-pagadas">0</p>
-    </div>
-
-    <div class="kpi-card kpi-morado">
-        <div class="kpi-top">
-            <span class="kpi-title">Dinero invertido</span>
-            <span class="kpi-icon">
-                <img src="/Invoxa/FrontEnd/Api/content/dashboard/dineroInvertido.png" alt="Dinero invertido">
-            </span>
-        </div>
-        <p class="kpi-value" id="kpi-invertido">$0</p>
     </div>
 </div>
-
-<div class="invoxa-dashboard-charts">
-    <div class="chart-card">
-        <h3 class="chart-title">Facturas por mes</h3>
-        <div class="chart-wrap">
-            <canvas id="graficaBarras"></canvas>
-        </div>
-    </div>
-    <div class="chart-card">
-        <h3 class="chart-title">Estado de facturas</h3>
-        <div class="chart-wrap">
-            <canvas id="graficaPastel"></canvas>
-        </div>
-    </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="/Invoxa/FrontEnd/Components/dashboard/Methods/dashboard.js"></script>

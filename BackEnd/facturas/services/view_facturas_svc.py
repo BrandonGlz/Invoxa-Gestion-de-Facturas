@@ -1,31 +1,42 @@
 from django.db import connection
 
 from core.utils.db import dictfetchall
+from core.utils.paginacion import TAMANO_PAGINA_DEFECTO, consultar_pagina
 
 class FacturasService:
     @staticmethod
-    def get_facturas():
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT * FROM "VW_Facturas";')
+    def get_facturas(pagina=1, tamano_pagina=TAMANO_PAGINA_DEFECTO):
+        """
+        Página del listado de facturas. Devuelve el sobre de consultar_pagina
+        ({'resultados', 'total', 'pagina', 'tamano_pagina', 'hay_mas'}); el
+        frontend va concatenando las páginas y filtra en el cliente sobre lo
+        que ya trajo.
 
-            return dictfetchall(cursor)
+        "factura" es el alias de f.num en la vista, y es la columna por la que
+        ya ordenaba VW_Facturas.
+        """
+        with connection.cursor() as cursor:
+            return consultar_pagina(cursor, 'VW_Facturas', 'factura', pagina, tamano_pagina)
 
     @staticmethod
     def get_factura_detalle(num):
         """
         Devuelve el detalle completo de una factura para el modal de "ver factura":
         datos generales + emisor (proveedor con su RFC y un correo de contacto) +
-        conceptos + banderas de archivos (tiene_pdf / tiene_xml).
+        receptor + conceptos + banderas de archivos (tiene_pdf / tiene_xml).
 
         Devuelve None si la factura no existe.
 
-        El receptor no se almacena en la BD (Invoxa es el receptor fijo del CFDI),
-        por lo que se devuelve como None y el frontend lo muestra vacío.
+        El receptor no se guarda por factura porque Invoxa es siempre el mismo
+        (receptor fijo del CFDI): sale de CONFIGURACION_SISTEMA, en claves planas
+        (receptor_nombre / receptor_rfc / receptor_correo) igual que las del emisor.
         """
         with connection.cursor() as cursor:
             # Encabezado + emisor + banderas de archivos.
             # El correo del emisor es 1:N (un proveedor puede tener varios contactos
             # o ninguno), así que se toma el primero; puede venir NULL.
+            # Los datos del pago (quién lo capturó y la justificación del monto)
+            # van por LEFT JOIN: la factura puede no tener comprobante todavía.
             cursor.execute(
                 """
                 SELECT
@@ -43,10 +54,15 @@ class FacturasService:
                         ORDER BY c.num LIMIT 1) AS emisor_correo,
                     (f.factura_pdf IS NOT NULL) AS tiene_pdf,
                     (f.factura_xml IS NOT NULL) AS tiene_xml,
-                    (f.comprobante IS NOT NULL) AS tiene_comprobante
+                    (f.comprobante IS NOT NULL) AS tiene_comprobante,
+                    (per_pago.nombre_pila || ' ' || per_pago.prim_apell) AS pago_usuario_nombre,
+                    cp.justificacion AS pago_justificacion
                 FROM factura f
-                INNER JOIN proveedor p    ON f.proveedor = p.num
-                INNER JOIN edo_factura e  ON f.estado = e.codigo
+                INNER JOIN proveedor p     ON f.proveedor = p.num
+                INNER JOIN edo_factura e   ON f.estado = e.codigo
+                LEFT JOIN comp_pago cp     ON cp.num = f.comprobante
+                LEFT JOIN usuario u_pago   ON u_pago.num = cp.num_usuario
+                LEFT JOIN persona per_pago ON per_pago.num = u_pago.persona
                 WHERE f.num = %s
                 """,
                 [num],
@@ -75,5 +91,14 @@ class FacturasService:
             )
             detalle["conceptos"] = dictfetchall(cursor)
 
-        detalle["receptor"] = None
+            # Receptor: siempre la empresa, tomada del renglón único de
+            # configuración del sistema.
+            cursor.execute(
+                "SELECT razon_social, rfc, correo FROM configuracion_sistema ORDER BY num LIMIT 1;"
+            )
+            fila_receptor = cursor.fetchone()
+
+        detalle["receptor_nombre"] = fila_receptor[0] if fila_receptor else None
+        detalle["receptor_rfc"] = fila_receptor[1] if fila_receptor else None
+        detalle["receptor_correo"] = fila_receptor[2] if fila_receptor else None
         return detalle

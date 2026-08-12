@@ -1,10 +1,13 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 from ..services import UsuariosKpiService
 
 
-class KpiUsuariosView(APIView):
+class KpiUsuariosView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM']
+
     def get(self, request):
         try:
             resultado = UsuariosKpiService.get_kpi_usuarios()

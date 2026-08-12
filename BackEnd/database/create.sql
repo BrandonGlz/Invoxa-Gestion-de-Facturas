@@ -1,6 +1,12 @@
--- Active: 1783202345114@@127.0.0.1@5432@invoxa
-DROP DATABASE IF EXISTS invoxa;
-CREATE DATABASE invoxa;
+-- =====================================================================
+-- INVOXA · create.sql — SCRIPT DESTRUCTIVO (C4)
+-- !!! ADVERTENCIA: este script comienza con DROP DATABASE. Úsalo SOLO
+-- para inicializar una base nueva desde cero. NUNCA lo ejecutes contra
+-- una BD con datos. Para cambios incrementales usa migrate.sql.
+-- =====================================================================
+-- Active: 1783202345114@@127.0.0.1@5432@invoxa_db
+DROP DATABASE IF EXISTS invoxa_db;
+CREATE DATABASE invoxa_db;
 
 -- SIN LLAVES FORANEAS
 
@@ -38,7 +44,9 @@ CREATE TABLE COMP_PAGO(
     monto_pagado DECIMAL(10,2) NOT NULL,
     cuenta CHAR(18) NOT NULL,
     archivo BYTEA NOT NULL,
-    archivo_tipo VARCHAR(100) NOT NULL
+    archivo_tipo VARCHAR(100) NOT NULL,
+    num_usuario INT NULL,
+    justificacion TEXT NULL
 );
 
 CREATE TABLE SUCURSAL(
@@ -54,20 +62,44 @@ CREATE TABLE CONCEPTO (
     descripcion VARCHAR(60) NOT NULL
 );
 
+-- Bloqueo de login por intentos (M4). Un solo renglon por usuario: el UNIQUE
+-- sobre num_usuario es el que hace posible el ON CONFLICT de
+-- LoginService.registrar_intento_fallido(). No lleva FK a USUARIO a proposito
+-- (USUARIO se crea despues, y esta tabla es un contador volatil que se puede
+-- vaciar sin tocar el resto del esquema). La misma definicion vive en
+-- migrate.sql seccion 3, para las BD que ya existian.
+CREATE TABLE login_intentos(
+    id SERIAL PRIMARY KEY,
+    num_usuario BIGINT NOT NULL,
+    intentos INT NOT NULL DEFAULT 0,
+    ultimo TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Indice con nombre explicito (en vez de un UNIQUE inline) para que sea el
+-- mismo que crea migrate.sql: asi una instalacion desde cero que despues
+-- corra migrate.sql no termina con dos indices equivalentes.
+CREATE UNIQUE INDEX uq_login_intentos_usuario
+  ON login_intentos (num_usuario);
+
 -- CON LLAVES FORANEAS
 
 CREATE TABLE USUARIO(
     num SERIAL PRIMARY KEY,
     nombre VARCHAR(20) NOT NULL,
-    contraseña VARCHAR(20) NOT NULL,
+    contraseña VARCHAR(255) NOT NULL,
     persona INT NOT NULL,
     estado VARCHAR(3) NOT NULL,
     rol VARCHAR(3) NOT NULL,
     ultimo_acceso TIMESTAMP NULL,
+    debe_cambiar_contrasena BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY(persona) REFERENCES PERSONA(num),
     FOREIGN KEY(estado) REFERENCES EDO_USUARIO(codigo),
     FOREIGN KEY(rol) REFERENCES ROL(codigo)
 );
+
+-- Se declara aquí y no dentro de COMP_PAGO porque USUARIO se crea después de
+-- esa tabla y Postgres exige que la tabla referenciada ya exista.
+ALTER TABLE COMP_PAGO ADD FOREIGN KEY(num_usuario) REFERENCES USUARIO(num);
 
 CREATE TABLE PROVEEDOR(
     num SERIAL PRIMARY KEY,
@@ -108,7 +140,9 @@ CREATE TABLE FACTURA(
 CREATE TABLE REPORTE(
     num SERIAL PRIMARY KEY,
     nombre VARCHAR(30) NOT NULL,
-    fecha DATE NOT NULL,
+    -- TIMESTAMP y no DATE: la tabla de reportes muestra la hora de generación
+    -- para distinguir varios reportes generados el mismo día.
+    fecha TIMESTAMP NOT NULL,
     usuario INT NOT NULL,
     reporte_xlsx BYTEA NULL,
     FOREIGN KEY(usuario) REFERENCES USUARIO(num)
@@ -172,3 +206,48 @@ CREATE TABLE FACTURA_XML_PENDIENTE (
     xml BYTEA NOT NULL,
     estado VARCHAR(20) NOT NULL DEFAULT 'pendiente'
 );
+
+-- Parametros globales del sistema (perfil fiscal de la empresa + tiempos de
+-- pago). Es un solo renglon, por eso no tiene llaves foraneas ni se relaciona
+-- con nada. dia_corte es NULLABLE a proposito: NULL significa "usar siempre el
+-- ultimo dia del mes actual" (se recalcula al leer, ver ConfiguracionService),
+-- mientras que un valor numerico significa que alguien lo fijo explicitamente.
+CREATE TABLE CONFIGURACION_SISTEMA(
+    num                   SERIAL PRIMARY KEY,
+    razon_social          VARCHAR(50) NOT NULL,
+    rfc                   CHAR(13) NOT NULL,
+    celular               CHAR(10) NOT NULL,
+    correo                VARCHAR(50) NOT NULL,
+    moneda                CHAR(3) NOT NULL,
+    plazo_pago_dias       INT NOT NULL,
+    dia_corte             SMALLINT NULL,
+    max_antiguedad_dias   INT NULL
+);
+
+-- Notificaciones internas (campana del header). Un evento = un renglón en
+-- NOTIFICACION; sus destinatarios (por rol y/o usuario específico) se
+-- resuelven al crearla y quedan como renglones en NOTIFICACION_USUARIO, cada
+-- uno con su propio estado de lectura.
+CREATE TABLE NOTIFICACION(
+    num             SERIAL PRIMARY KEY,
+    tipo            VARCHAR(15) NOT NULL,   -- XML_PEN, FACT_AUTO, VENCE_PRONTO, VENCE, AUT, REA, PAG, REPORTE, DESCARGA
+    titulo          VARCHAR(80) NOT NULL,
+    descripcion     VARCHAR(200) NOT NULL,
+    modulo          VARCHAR(20) NOT NULL,   -- destino al hacer click: facturas, pendientes, reportes, historial
+    referencia_num  INTEGER NULL,           -- num de factura/reporte relacionado, si aplica
+    fecha           TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE NOTIFICACION_USUARIO(
+    notificacion INTEGER NOT NULL,
+    usuario      INTEGER NOT NULL,
+    leida        BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_leida  TIMESTAMP NULL,
+    PRIMARY KEY(notificacion, usuario),
+    FOREIGN KEY(notificacion) REFERENCES NOTIFICACION(num),
+    FOREIGN KEY(usuario) REFERENCES USUARIO(num)
+);
+
+-- La consulta de la campana filtra siempre por usuario y estado de lectura
+-- (badge de no leídas + listado), así que ese par lleva índice propio.
+CREATE INDEX idx_notif_usuario_leida ON NOTIFICACION_USUARIO(usuario, leida);

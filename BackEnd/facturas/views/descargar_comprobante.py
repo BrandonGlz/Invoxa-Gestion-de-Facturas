@@ -1,12 +1,14 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 
 from core.utils.archivos import respuesta_archivo
+from notificaciones.services import crear_notificacion
 from ..services import obtener_comprobante_factura
 
 
-class DescargaComprobanteFacturaView(APIView):
+class DescargaComprobanteFacturaView(RolRequeridoMixin, APIView):
     """
     Devuelve el archivo del comprobante de pago asociado a una factura.
     GET /api/facturas/<num>/descargar-comprobante/
@@ -26,6 +28,14 @@ class DescargaComprobanteFacturaView(APIView):
             )
 
         archivo_bytes, archivo_tipo = resultado
-        extension = archivo_tipo.split('/')[-1] if archivo_tipo else 'bin'
+        # El or 'bin' final cubre el archivo_tipo mal formado (ej. termina en '/'),
+        # que dejaba el nombre del archivo sin extensión.
+        extension = (archivo_tipo.split('/')[-1] if archivo_tipo else '') or 'bin'
+
+        crear_notificacion(
+            'DESCARGA', 'Archivo descargado',
+            f'Se descargó el comprobante de pago de la factura {num}.', 'facturas', num,
+            num_usuario=request.session.get('num'),
+        )
 
         return respuesta_archivo(archivo_bytes, archivo_tipo, f'comprobante_{num}.{extension}')

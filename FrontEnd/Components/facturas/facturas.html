@@ -77,11 +77,6 @@
         <img src="/Invoxa/FrontEnd/Api/content/facturas/agregar.png" alt="Agregar">
         Agregar
     </button>
-
-    <button class="invoxa-btn invoxa-btn-secondary" id="btnTogglePendientesXml" type="button">
-        Pendientes de revisión
-        <span class="invoxa-badge-contador" id="badgePendientesXml" hidden>0</span>
-    </button>
 </div>
 
 <div class="invoxa-card invoxa-facturas-fondo" id="cardFacturas">
@@ -101,6 +96,12 @@
             <tbody id="facturasBody">
             </tbody>
         </table>
+
+        <div class="invoxa-cargar-mas">
+            <button class="invoxa-btn invoxa-btn-secondary" id="btnCargarMasFacturas" type="button" hidden>
+                Cargar más facturas
+            </button>
+        </div>
     </div>
 </div>
 
@@ -197,6 +198,18 @@
                     <span>Restante por asignar</span>
                     <strong id="cpRestante">$0.00</strong>
                 </div>
+            </div>
+
+            <!-- Solo se muestra cuando el usuario confirma que quiere pagar un
+                 monto distinto a la suma de las facturas seleccionadas. -->
+            <div class="invoxa-comp-alerta-diferencia invoxa-oculto" id="cpBloqueJustificacion">
+                <p class="invoxa-comp-alerta-texto">
+                    El monto no coincide con la suma de las facturas seleccionadas. Explica por qué se paga este monto.
+                </p>
+                <label class="invoxa-campo invoxa-form-campo invoxa-campo-ancho">
+                    <span>Justificación (obligatoria)</span>
+                    <textarea id="cpJustificacion" rows="3" maxlength="500" required></textarea>
+                </label>
             </div>
 
             <div class="invoxa-form-acciones">
@@ -315,6 +328,19 @@
                         </div>
                     </div>
                     <span class="invoxa-det-archivos-vacio" id="detArchivosVacio" hidden>Sin archivos cargados</span>
+                </div>
+
+                <!-- Quién capturó el comprobante y, si el monto no cuadró, por qué. -->
+                <div class="invoxa-det-pago-info invoxa-oculto" id="detPagoInfo">
+                    <span class="invoxa-det-archivos-titulo">DATOS DEL PAGO</span>
+                    <div class="invoxa-det-pago-linea">
+                        <span>Registrado por</span>
+                        <strong id="detPagoUsuario"></strong>
+                    </div>
+                    <div class="invoxa-det-pago-linea invoxa-oculto" id="detPagoJustificacionBloque">
+                        <span>Justificación del monto</span>
+                        <p id="detPagoJustificacion"></p>
+                    </div>
                 </div>
             </div>
         </div>

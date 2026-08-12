@@ -51,6 +51,10 @@ class CompPago(models.Model):
     cuenta = models.CharField(max_length=18)
     archivo = models.BinaryField(db_column='archivo')
     archivo_tipo = models.CharField(max_length=100, db_column='archivo_tipo')
+    num_usuario = models.ForeignKey(
+        'Usuario', on_delete=models.SET_NULL, null=True, blank=True, db_column='num_usuario',
+    )
+    justificacion = models.TextField(null=True, blank=True, db_column='justificacion')
 
     class Meta:
         db_table = 'comp_pago'
@@ -78,11 +82,12 @@ class Concepto(models.Model):
 class Usuario(models.Model):
     num = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=20)
-    contrasena = models.CharField(max_length=20, db_column='contraseña')
+    contrasena = models.CharField(max_length=255, db_column='contraseña')
     persona = models.ForeignKey(Persona, on_delete=models.CASCADE, db_column='persona')
     estado = models.ForeignKey(EdoUsuario, on_delete=models.CASCADE, db_column='estado')
     rol = models.ForeignKey(Rol, on_delete=models.CASCADE, db_column='rol')
     ultimo_acceso = models.DateTimeField(null=True, blank=True, db_column='ultimo_acceso')
+    debe_cambiar_contrasena = models.BooleanField(default=False, db_column='debe_cambiar_contrasena')
 
     class Meta:
         db_table = 'usuario'
@@ -202,3 +207,18 @@ class FacturaXmlPendiente(models.Model):
 
     class Meta:
         db_table = 'factura_xml_pendiente'
+
+
+class ConfiguracionSistema(models.Model):
+    num = models.AutoField(primary_key=True)
+    razon_social = models.CharField(max_length=50, db_column='razon_social')
+    rfc = models.CharField(max_length=13)
+    celular = models.CharField(max_length=10)
+    correo = models.CharField(max_length=50)
+    moneda = models.CharField(max_length=3)
+    plazo_pago_dias = models.IntegerField(db_column='plazo_pago_dias')
+    dia_corte = models.SmallIntegerField(null=True, blank=True, db_column='dia_corte')
+    max_antiguedad_dias = models.IntegerField(null=True, blank=True, db_column='max_antiguedad_dias')
+
+    class Meta:
+        db_table = 'configuracion_sistema'

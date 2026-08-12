@@ -143,6 +143,16 @@
 
 /* .invoxa-acciones-celda / .invoxa-btn-accion → StyleGeneral.css */
 
+/* Acciones destructivas (rechazar factura, descartar XML pendiente). El SVG
+   usa stroke="currentColor", así que basta con fijar el color del botón. */
+.invoxa-btn-rechazar {
+    color: var(--rojo-peligro);
+}
+
+.invoxa-btn-rechazar:hover {
+    background: rgba(231, 76, 60, 0.12);
+}
+
 /* ---- Modal para cargar factura (XML/PDF) ---- */
 
 .invoxa-modal-titulo-btn {
@@ -201,6 +211,17 @@
 
 .invoxa-modal-card-detalle {
     max-width: 860px;
+}
+
+/* Botón de cerrar más chico y pegado a la esquina, solo en el modal
+   "Ver factura" — no afecta a .invoxa-modal-cerrar en los demás modales
+   ni en otros componentes, que comparten la clase base global. */
+#modalVerFactura .invoxa-modal-cerrar {
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
 }
 
 .invoxa-det-cuerpo {
@@ -425,6 +446,37 @@
     color: #9aa0ad;
 }
 
+/* Datos del pago: mismo bloque centrado que .invoxa-det-archivos, con renglones
+   al estilo de .invoxa-det-total-linea. */
+.invoxa-det-pago-info {
+    text-align: center;
+}
+
+.invoxa-det-pago-linea {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    color: #4a5064;
+    margin-top: 10px;
+}
+
+.invoxa-det-pago-linea span {
+    opacity: 0.8;
+}
+
+.invoxa-det-pago-linea strong {
+    font-weight: 600;
+    color: #14213d;
+}
+
+.invoxa-det-pago-linea p {
+    font-size: 13px;
+    line-height: 1.4;
+    color: #14213d;
+    overflow-wrap: anywhere;
+}
+
 /* Acciones */
 .invoxa-det-acciones {
     display: flex;
@@ -432,18 +484,32 @@
     margin-top: 22px;
 }
 
+/* Tratamiento de botón secundario: como texto plano gris se confundía con
+   una etiqueta más del detalle. */
 .invoxa-det-regresar {
-    background: none;
-    border: none;
+    background: #eef1f8;
+    border: 1px solid #c8cede;
+    border-radius: 10px;
     font-size: 14px;
     font-weight: 600;
-    color: #8a8f9b;
+    color: #2c3550;
     cursor: pointer;
-    padding: 8px 12px;
+    padding: 10px 20px;
+    font-family: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .invoxa-det-regresar:hover {
+    background: #dde2ef;
+    border-color: #aab3ca;
     color: var(--azul-primario);
+}
+
+.invoxa-det-regresar:focus-visible {
+    outline: none;
+    background: #dde2ef;
+    border-color: var(--azul-acento);
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.30);
 }
 
 /* Responsivo: apilar columnas en pantallas angostas */
@@ -733,6 +799,47 @@
 
 .invoxa-comp-resumen-restante strong {
     color: #1c7c3f;
+}
+
+/* Aviso + justificación cuando el monto no cuadra con las facturas marcadas.
+   Mismo padding/radio que .invoxa-comp-resumen, en rojo de peligro. */
+.invoxa-comp-alerta-diferencia {
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid var(--rojo-peligro);
+    background: rgba(231, 76, 60, 0.08);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.invoxa-comp-alerta-texto {
+    font-size: 13px;
+    line-height: 1.4;
+    color: #4a5064;
+}
+
+/* El textarea no lo cubre la regla de .invoxa-form-campo input/select, y sin
+   width:100% se desborda de la tarjeta del modal. */
+.invoxa-comp-alerta-diferencia textarea {
+    width: 100%;
+    max-width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d7dbe4;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    color: #14213d;
+    background: #fbfcfe;
+    resize: vertical;
+}
+
+.invoxa-comp-alerta-diferencia textarea:focus {
+    outline: none;
+    border-color: #14213d;
+    background: var(--color-blanco);
 }
 
 /* Comprobante en el modal "Ver factura": es clickeable para descargar, a

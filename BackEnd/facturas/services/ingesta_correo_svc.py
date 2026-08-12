@@ -4,8 +4,16 @@ Ingesta automática de facturas por correo (IMAP).
 Revisa la bandeja de entrada de la cuenta de ingesta y reutiliza
 registrar_factura_xml() (carga_xml_facturas_svc.py) para cada adjunto .xml
 encontrado, sin duplicar su lógica de parseo/validación/inserción (ver
-database/notas_pendientes_xml.md). Los correos que fallan por una regla de
-negocio (CargaXmlError) o por cualquier otro error inesperado se guardan en
+database/notas_pendientes_xml.md).
+
+Además de las reglas del CFDI, esta ruta aplica una validación propia del
+correo: el remitente debe estar registrado en CONTACTO como contacto del
+proveedor que indica el RFC emisor del XML. Así se evita que alguien mande un
+CFDI a nombre de un proveedor real desde una cuenta ajena. Esta regla NO aplica
+a la carga manual, que no tiene remitente.
+
+Los correos que fallan por esa validación, por una regla de negocio
+(CargaXmlError) o por cualquier otro error inesperado se guardan en
 factura_xml_pendiente para revisión manual en vez de perderse.
 """
 
@@ -17,9 +25,44 @@ from email.header import decode_header, make_header
 from django.conf import settings
 from django.db import connection
 
-from .carga_xml_facturas_svc import CargaXmlError, registrar_factura_xml
+from core.utils.normalizacion import normalizar_rfc
+from core.utils.validacion import limpiar_texto
+from historial.services import HistorialMovimientoService
+from notificaciones.services import crear_notificacion
+
+from .carga_xml_facturas_svc import CargaXmlError, parse_cfdi, registrar_factura_xml
 
 logger = logging.getLogger(__name__)
+
+# Topes de las columnas VARCHAR de FACTURA_XML_PENDIENTE (ver create.sql). Los
+# tres valores vienen de fuera (cabeceras de un correo ajeno, o el texto de una
+# excepción), así que se recortan a la medida de la columna antes del INSERT.
+MAX_LEN_REMITENTE = 255
+MAX_LEN_ASUNTO = 255
+MAX_LEN_MOTIVO = 500
+
+# Motivo que se guarda cuando falla algo que no es una regla de negocio (error
+# de BD, KeyError, lo que sea). El detalle técnico se manda al log, no al
+# usuario que revisa Pendientes. Lo reusa el simulador de insertos.
+MOTIVO_ERROR_INTERNO = (
+    'No se pudo procesar esta factura por un error interno. '
+    'Contacta a soporte si se repite.'
+)
+
+
+def _texto_pendiente(valor, max_len, campo):
+    """
+    limpiar_texto() aplicado a un campo que llega por correo.
+
+    A diferencia del resto de services, aquí NO se deja propagar el error por
+    '%': esta ruta es automática (la dispara el scheduler, sin nadie mirando) y
+    un porcentaje en el asunto o en el mensaje de error no puede tumbar la
+    ingesta ni impedir que el caso quede guardado para revisión manual. Por eso
+    se sanea (se quita el '%') y se recorta antes de validar, de modo que
+    limpiar_texto solo normalice y nunca lance.
+    """
+    texto = str(valor or '').replace('%', '')[:max_len]
+    return limpiar_texto(texto, max_len=max_len, campo=campo)
 
 
 def _extraer_adjuntos_xml(mensaje):
@@ -34,18 +77,65 @@ def _extraer_adjuntos_xml(mensaje):
 
 
 def _registrar_pendiente(remitente, asunto, motivo, xml_bytes):
+    # remitente y motivo_error son NOT NULL: si el correo venía sin remitente o
+    # el motivo quedó vacío al limpiarlo, se guarda cadena vacía en vez de NULL.
+    remitente_limpio = _texto_pendiente(remitente, MAX_LEN_REMITENTE, 'remitente') or ''
+    asunto_limpio = _texto_pendiente(asunto, MAX_LEN_ASUNTO, 'asunto')
+    motivo_limpio = _texto_pendiente(motivo, MAX_LEN_MOTIVO, 'motivo') or ''
+
     with connection.cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO factura_xml_pendiente
                 (remitente, asunto, fecha_recepcion, motivo_error, xml, estado)
             VALUES (%s, %s, NOW(), %s, %s, 'pendiente')
+            RETURNING num;
             """,
-            [remitente, asunto, motivo[:500], xml_bytes],
+            [remitente_limpio, asunto_limpio, motivo_limpio, xml_bytes],
         )
+        fila = cursor.fetchone()
+    pendiente_num = fila[0] if fila else None
+
+    crear_notificacion(
+        'XML_PEN', 'Nuevo XML pendiente de revisión',
+        f'{asunto_limpio or remitente_limpio} requiere revisión manual: {motivo_limpio[:150]}',
+        'pendientes', roles=['ADM', 'GGL'],
+    )
+
+    # El num del pendiente lo necesita el simulador de ingesta para enlazar su
+    # log con el registro real; los demás llamadores lo ignoran.
+    return pendiente_num
+
+
+def _remitente_es_contacto_del_proveedor(remitente, rfc_emisor):
+    """True si `remitente` es un correo de contacto registrado específicamente
+    para el proveedor cuyo RFC es `rfc_emisor`."""
+    remitente_norm = (remitente or '').strip().lower()
+    rfc_norm = normalizar_rfc(rfc_emisor)
+    if not remitente_norm or not rfc_norm:
+        return False
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT 1
+            FROM contacto c
+            JOIN proveedor p ON p.num = c.proveedor
+            WHERE LOWER(TRIM(c.correo)) = %s
+              AND UPPER(TRIM(p.rfc)) = %s
+            LIMIT 1
+            """,
+            [remitente_norm, rfc_norm],
+        )
+        return cursor.fetchone() is not None
 
 
 def _procesar_correo(conexion, id_correo):
+    """
+    Procesa un correo: por cada adjunto .xml valida que el remitente sea
+    contacto del proveedor emisor antes de registrar la factura. Todo lo que no
+    pasa (XML malformado, remitente no autorizado, regla de negocio del CFDI)
+    va a factura_xml_pendiente. El correo se marca como leído al terminar.
+    """
     _, datos = conexion.fetch(id_correo, '(RFC822)')
     mensaje = email.message_from_bytes(datos[0][1])
 
@@ -53,12 +143,46 @@ def _procesar_correo(conexion, id_correo):
     asunto = str(make_header(decode_header(mensaje.get('Subject') or '')))
 
     for xml_bytes in _extraer_adjuntos_xml(mensaje):
+        # Parseo previo (barato y sin I/O) solo para conocer el RFC emisor y
+        # poder validar al remitente; registrar_factura_xml() vuelve a parsear
+        # por su cuenta para no depender del origen del XML.
         try:
-            registrar_factura_xml(xml_bytes)
+            datos = parse_cfdi(xml_bytes)
+        except ValueError as e:
+            # parse_cfdi ya arma un mensaje legible (XML dañado, falta el nodo
+            # Comprobante, etc.): agregarle un prefijo aquí lo duplicaría o lo
+            # describiría mal.
+            _registrar_pendiente(remitente, asunto, str(e), xml_bytes)
+            continue
+
+        if not _remitente_es_contacto_del_proveedor(remitente, datos['emisor_rfc']):
+            _registrar_pendiente(
+                remitente, asunto,
+                f'El correo remitente "{remitente}" no está registrado como contacto '
+                f'del proveedor con RFC {datos["emisor_rfc"]}.',
+                xml_bytes,
+            )
+            continue
+
+        try:
+            resultado = registrar_factura_xml(xml_bytes)
+            # Sin num_usuario: el movimiento queda a nombre de 'Sistema', que es
+            # el default de registrar_movimiento cuando no hay usuario.
+            HistorialMovimientoService.registrar_movimiento(
+                'REC', 'Factura registrada automáticamente desde el correo', resultado['num'],
+            )
+            crear_notificacion(
+                'FACT_AUTO', 'Factura registrada automáticamente',
+                f'Factura {resultado["num"]} registrada desde el correo.',
+                'facturas', resultado['num'], roles=['ADM', 'GGL'],
+            )
         except CargaXmlError as e:
             _registrar_pendiente(remitente, asunto, e.mensaje, xml_bytes)
-        except Exception as e:
-            _registrar_pendiente(remitente, asunto, f'Error inesperado: {e}', xml_bytes)
+        except Exception:
+            logger.exception(
+                '[facturas.ingesta_correo] Error inesperado registrando factura desde correo.'
+            )
+            _registrar_pendiente(remitente, asunto, MOTIVO_ERROR_INTERNO, xml_bytes)
 
     conexion.store(id_correo, '+FLAGS', '\\Seen')
 
@@ -66,9 +190,11 @@ def _procesar_correo(conexion, id_correo):
 def procesar_bandeja_entrada():
     """
     Revisa por IMAP los correos no leídos de la cuenta de ingesta
-    (settings.GMAIL_INGESTA_USER), extrae los adjuntos .xml de cada uno y
-    llama a registrar_factura_xml() por cada adjunto. Si falla, el caso se
-    guarda en factura_xml_pendiente para revisión manual. El correo se
+    (settings.GMAIL_INGESTA_USER), extrae los adjuntos .xml de cada uno y,
+    si el remitente está registrado como contacto del proveedor emisor del
+    CFDI, llama a registrar_factura_xml() por cada adjunto. Si el remitente no
+    corresponde a ese proveedor, o si falla cualquier otra validación, el caso
+    se guarda en factura_xml_pendiente para revisión manual. El correo se
     marca como leído al terminar, tenga éxito o no.
 
     Nunca lanza: cualquier fallo (de conexión, de parseo, lo que sea) se

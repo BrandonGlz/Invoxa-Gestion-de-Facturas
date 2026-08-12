@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from dashboard.views import KpiFacturasView, GraficaBarrasView, GraficaPastelView
 from usuarios.views import (
     LoginView,
+    LogoutView,
     RecuperarContraView,
     ActualizarContraView,
     KpiUsuariosView,
@@ -48,11 +49,25 @@ from reportes.views import (
     ProgramarReportePersonalView,
 )
 from historial.views import KpiHistorialView, HistorialDetalleListView
+from configuracion.views import ConfiguracionView
+from notificaciones.views import NotificacionesListView, MarcarLeidasNotificacionesView
+from simulador.views import (
+    SimuladorIniciarView,
+    SimuladorDetenerView,
+    SimuladorEstadoView,
+    SimuladorRegistrosInsertosView,
+    SimuladorRegistrosCorreosView,
+    SimuladorEnviarCorreosView,
+    SimuladorGenerarXmlView,
+    SimuladorDescargarCorreoView,
+    SimuladorSesionView,
+)
 
 router = DefaultRouter()
 
 urlpatterns = [
     path('login/', LoginView.as_view(), name='auth-login'),
+    path('logout/', LogoutView.as_view(), name='auth-logout'),
     path('recuperar-password/', RecuperarContraView.as_view(), name='auth-recuperar'),
     path('actualizar-password/', ActualizarContraView.as_view(), name='auth-actualizar'),
 
@@ -102,6 +117,21 @@ urlpatterns = [
     path('perfil/<int:num_usuario>/contrasena/', ActualizarContrasenaPerfilView.as_view(), name='perfil-actualizar-contrasena'),
 
     path('historial/tabla/', HistorialDetalleListView.as_view(), name='historial-tabla'),
+
+    path('configuracion/', ConfiguracionView.as_view(), name='configuracion'),
+
+    path('notificaciones/', NotificacionesListView.as_view(), name='notificaciones-list'),
+    path('notificaciones/leidas/', MarcarLeidasNotificacionesView.as_view(), name='notificaciones-leidas'),
+
+    path('simulador/iniciar/', SimuladorIniciarView.as_view(), name='simulador-iniciar'),
+    path('simulador/detener/', SimuladorDetenerView.as_view(), name='simulador-detener'),
+    path('simulador/estado/', SimuladorEstadoView.as_view(), name='simulador-estado'),
+    path('simulador/registros/insertos/', SimuladorRegistrosInsertosView.as_view(), name='simulador-registros-insertos'),
+    path('simulador/registros/correos/', SimuladorRegistrosCorreosView.as_view(), name='simulador-registros-correos'),
+    path('simulador/correos/enviar/', SimuladorEnviarCorreosView.as_view(), name='simulador-correos-enviar'),
+    path('simulador/correos/generar/', SimuladorGenerarXmlView.as_view(), name='simulador-correos-generar'),
+    path('simulador/correos/<int:num>/descargar/', SimuladorDescargarCorreoView.as_view(), name='simulador-correos-descargar'),
+    path('simulador/sesion/', SimuladorSesionView.as_view(), name='simulador-sesion'),
 
     path('', include(router.urls)),
 ]

@@ -6,6 +6,7 @@ TITULOS_POR_TIPO = {
     'AUT': 'Autorización de factura',
     'REA': 'Rechazo de factura',
     'PAG': 'Pago de factura',
+    'MOD': 'Modificación de factura',
 }
 
 

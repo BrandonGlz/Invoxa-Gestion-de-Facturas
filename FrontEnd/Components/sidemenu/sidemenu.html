@@ -5,10 +5,27 @@
         <img src="/Invoxa/FrontEnd/Api/sidemenu/dashboard.png" alt="dashboard" class="btn-icon">
         DASHBOARD
     </button>
-    <button contenido="facturas">
-        <img src="/Invoxa/FrontEnd/Api/sidemenu/facturas.png" alt="facturas" class="btn-icon">
-        FACTURAS
-    </button>
+    <div class="sidemenu-item-expandible">
+        <div class="sidemenu-fila-principal">
+            <button contenido="facturas">
+                <img src="/Invoxa/FrontEnd/Api/sidemenu/facturas.png" alt="facturas" class="btn-icon">
+                FACTURAS
+            </button>
+            <button type="button" class="sidemenu-btn-expandir" id="btnExpandirFacturas" aria-label="Mostrar opciones de Facturas" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </button>
+        </div>
+
+        <div class="sidemenu-submenu" id="submenuFacturas" hidden>
+            <button contenido="facturas" data-vista="pendientes" class="sidemenu-subitem" type="button">
+                <img src="/Invoxa/FrontEnd/Api/sidemenu/pendientes.png" alt="pendientes" class="btn-icon">
+                PENDIENTES
+                <span class="invoxa-badge-contador" id="badgePendientesXml" hidden>0</span>
+            </button>
+        </div>
+    </div>
     <button contenido="reportes">
         <img src="/Invoxa/FrontEnd/Api/sidemenu/reportes.png" alt="reportes" class="btn-icon">
         REPORTES
@@ -26,5 +43,3 @@
         HISTORIAL
     </button>
 </div>
-
-<script type="module" src="Components/SideMenu/Methods/sidemenu.js"></script>

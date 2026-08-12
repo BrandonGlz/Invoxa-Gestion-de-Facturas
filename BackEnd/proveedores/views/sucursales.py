@@ -1,10 +1,14 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
+from core.utils.normalizacion import normalizar_rfc
 from ..services import SucursalesService
 
 
-class SucursalesView(APIView):
+class SucursalesView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GGL', 'GDA']
+
     CAMPOS_REQUERIDOS = ["nombre", "num_celular", "correo"]
 
     def get(self, request):
@@ -27,7 +31,7 @@ class SucursalesView(APIView):
         try:
             num = SucursalesService.crear_sucursal(
                 datos.get('nombre').strip(),
-                (datos.get('rfc') or '').strip() or None,
+                normalizar_rfc(datos.get('rfc')) or None,
                 datos.get('num_celular').strip(),
                 datos.get('correo').strip(),
             )

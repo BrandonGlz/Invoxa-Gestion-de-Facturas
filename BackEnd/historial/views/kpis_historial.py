@@ -1,10 +1,13 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 from ..services import HistorialKpiService
 
 
-class KpiHistorialView(APIView):
+class KpiHistorialView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GGL', 'GDA']
+
     def get(self, request):
         try:
             resultado = HistorialKpiService.get_kpi_historial()

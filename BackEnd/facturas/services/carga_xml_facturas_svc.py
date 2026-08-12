@@ -18,6 +18,7 @@ from django.conf import settings
 from django.db import connection
 
 from core.errors import ServiceError
+from core.utils.normalizacion import normalizar_rfc
 
 
 # Namespaces del CFDI 4.0.
@@ -64,7 +65,10 @@ def parse_cfdi(xml_bytes):
     try:
         root = etree.fromstring(xml_bytes)
     except etree.XMLSyntaxError as exc:
-        raise ValueError(f'XML malformado: {exc}') from exc
+        # El detalle de lxml ("AttValue: ' expected, line 10, column 106…") no le
+        # dice nada a quien revisa Pendientes; se queda en la cadena de
+        # excepciones (from exc) para depurar, pero no en el motivo visible.
+        raise ValueError('El archivo XML está dañado o mal formado y no se pudo leer.') from exc
 
     if not root.tag.endswith('}Comprobante'):
         raise ValueError('El XML no es un CFDI (falta el nodo Comprobante).')
@@ -101,8 +105,8 @@ def parse_cfdi(xml_bytes):
         'sub_total': _a_decimal(root.get('SubTotal')),
         'total': _a_decimal(root.get('Total')),
         'iva': iva,
-        'emisor_rfc': (emisor.get('Rfc') or '').strip().upper(),
-        'receptor_rfc': (receptor.get('Rfc') or '').strip().upper(),
+        'emisor_rfc': normalizar_rfc(emisor.get('Rfc')),
+        'receptor_rfc': normalizar_rfc(receptor.get('Rfc')),
         'conceptos': conceptos,
     }
 
@@ -110,7 +114,7 @@ def parse_cfdi(xml_bytes):
 def resolver_proveedor_por_rfc(rfc):
     """Devuelve el num de PROVEEDOR cuyo RFC coincide, o None. Normaliza
     mayúsculas y recorta el padding de CHAR(13)."""
-    rfc_norm = (rfc or '').strip().upper()
+    rfc_norm = normalizar_rfc(rfc)
     if not rfc_norm:
         return None
     with connection.cursor() as cursor:
@@ -120,6 +124,24 @@ def resolver_proveedor_por_rfc(rfc):
         )
         fila = cursor.fetchone()
     return fila[0] if fila else None
+
+
+def _rfc_receptor_invoxa():
+    """
+    RFC receptor válido para el CFDI. Fuente de verdad: CONFIGURACION_SISTEMA
+    (editable desde la pantalla de Configuración). Si esa tabla todavía no
+    tiene datos (ej. antes de aplicar su SQL a mano) o falla la consulta, cae
+    de vuelta a settings.RFC_RECEPTOR_INVOXA para no romper la ingesta.
+    """
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT rfc FROM configuracion_sistema ORDER BY num LIMIT 1;")
+            fila = cursor.fetchone()
+        if fila and fila[0]:
+            return normalizar_rfc(fila[0])
+    except Exception:
+        pass
+    return normalizar_rfc(settings.RFC_RECEPTOR_INVOXA)
 
 
 def _insertar_factura_cfdi(datos_factura, xml_bytes):
@@ -185,11 +207,13 @@ def registrar_factura_xml(xml_bytes):
     if not datos['conceptos']:
         raise CargaXmlError('El CFDI no contiene conceptos.', 400)
 
-    # El receptor debe ser Invoxa.
-    if datos['receptor_rfc'] != settings.RFC_RECEPTOR_INVOXA.upper():
+    # El receptor debe ser Invoxa (RFC editable desde Configuración, con
+    # respaldo en settings.RFC_RECEPTOR_INVOXA si esa tabla aún no existe).
+    rfc_receptor_esperado = _rfc_receptor_invoxa()
+    if datos['receptor_rfc'] != rfc_receptor_esperado:
         raise CargaXmlError(
             f"El RFC receptor {datos['receptor_rfc']} no corresponde a Invoxa "
-            f"({settings.RFC_RECEPTOR_INVOXA}).",
+            f"({rfc_receptor_esperado}).",
             400,
         )
 

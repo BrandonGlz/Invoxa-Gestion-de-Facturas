@@ -25,12 +25,14 @@ load_dotenv(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure--$il3vc7gdp#wxnwtkp=(lc+$pav60k+k-td=c=)qe8-e_m*og'
+# Valor real en BackEnd/.env (no versionado); ver .env.example para la forma.
+SECRET_KEY = os.environ['SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# True solo en desarrollo local, vía BackEnd/.env.
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()]
 
 
 # Application definition
@@ -53,6 +55,8 @@ INSTALLED_APPS = [
     'reportes',
     'historial',
     'configuracion',
+    'notificaciones',
+    'simulador',
     #third apps
     'corsheaders'
 ]
@@ -62,6 +66,24 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    # CSRF (A9) — DECISION DOCUMENTADA, NO ES UN OLVIDO.
+    # CsrfViewMiddleware sigue activo (no se quita ni se reordena), pero en
+    # este proyecto NO llega a aplicarse sobre los endpoints de la API:
+    #   - La autenticacion de Invoxa es propia: el login escribe
+    #     request.session['num'] / ['rol_codigo'] a mano (ver
+    #     usuarios/views/querys_login.py y core/permisos.py) y nunca pasa por
+    #     django.contrib.auth.login().
+    #   - Por eso request.user siempre es AnonymousUser, y el enforcement real
+    #     de CSRF en DRF vive en SessionAuthentication.enforce_csrf(), que solo
+    #     se dispara cuando hay un usuario autenticado de contrib.auth. Como
+    #     nunca lo hay, ese chequeo jamas corre.
+    # La proteccion real contra peticiones cross-site en este proyecto es la
+    # combinacion de: CORS_ALLOWED_ORIGINS (allowlist fija, NO
+    # CORS_ORIGIN_ALLOW_ALL) + CORS_ALLOW_CREDENTIALS + la cookie de sesion con
+    # SameSite (ver SESSION_COOKIE_SAMESITE mas abajo).
+    # Decision: no se implementa CSRF de doble token, porque obligaria a tocar
+    # los 8 componentes del frontend que hacen fetch. El estado actual se
+    # acepta y se documenta aqui.
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -96,11 +118,11 @@ WSGI_APPLICATION = 'django_invoxa.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'invoxa_db',
-        'USER': 'invoxa_admin',
-        'PASSWORD': 'invoxa_secure_pass',
-        'HOST': '127.0.0.1',
-        'PORT': '5433',
+        'NAME': os.environ['DB_NAME'],
+        'USER': os.environ['DB_USER'],
+        'PASSWORD': os.environ['DB_PASSWORD'],
+        'HOST': os.environ.get('DB_HOST', '127.0.0.1'),
+        'PORT': os.environ.get('DB_PORT', '5433'),
         'OPTIONS': {
             'client_encoding': 'UTF8',
         }
@@ -113,11 +135,11 @@ DATABASES = {
     # django.db.connection en el resto del proyecto.
     'movimientos': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'invoxa_movimientos_db',
-        'USER': 'invoxa_admin',
-        'PASSWORD': 'invoxa_secure_pass',
-        'HOST': '127.0.0.1',
-        'PORT': '5434',
+        'NAME': os.environ.get('DB_NAME_MOVIMIENTOS', 'invoxa_movimientos_db'),
+        'USER': os.environ.get('DB_USER_MOVIMIENTOS', os.environ['DB_USER']),
+        'PASSWORD': os.environ.get('DB_PASSWORD_MOVIMIENTOS', os.environ['DB_PASSWORD']),
+        'HOST': os.environ.get('DB_HOST_MOVIMIENTOS', os.environ.get('DB_HOST', '127.0.0.1')),
+        'PORT': os.environ.get('DB_PORT_MOVIMIENTOS', '5434'),
         'OPTIONS': {
             'client_encoding': 'UTF8',
         }
@@ -161,12 +183,12 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = '0323105925@ut-tijuana.edu.mx'
-EMAIL_HOST_PASSWORD = 'gheb ytwn qscb bwyb'
-DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_HOST_USER = os.environ['EMAIL_HOST_USER']
+EMAIL_HOST_PASSWORD = os.environ['EMAIL_HOST_PASSWORD']
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 
 # Cuenta dedicada (solo lectura, IMAP) para la ingesta automática de facturas
 # XML por correo. Credenciales en BackEnd/.env (no versionado).
@@ -180,8 +202,28 @@ CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1',
 ]
 
+# Sin esto el navegador no manda la cookie de sesión entre el frontend
+# (servido por XAMPP) y el backend (localhost:8000), aunque el fetch use
+# credentials:'include'. Necesario para el RBAC basado en request.session.
+CORS_ALLOW_CREDENTIALS = True
+
+# --- Sesión ---
+# Explícito a propósito (A9): es el default de Django, pero al ser una de las
+# tres piezas que sí protegen contra peticiones cross-site (junto con
+# CORS_ALLOWED_ORIGINS y CORS_ALLOW_CREDENTIALS, ver el comentario de CSRF en
+# MIDDLEWARE), queda declarado en código y no heredado en silencio.
+SESSION_COOKIE_SAMESITE = 'Lax'
+
+# Expiración de sesión (M3). Antes no había ninguna configurada, así que
+# aplicaba el default de Django: 2 semanas de vida para la cookie, y sin
+# caducar al cerrar el navegador.
+SESSION_COOKIE_AGE = 8 * 3600  # 8 horas
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
 # --- Negocio: carga de facturas por XML (CFDI) ---
 # RFC de Invoxa como receptor del CFDI. Toda factura cargada debe tener este RFC
 # en cfdi:Receptor/@Rfc; si no coincide, la carga se rechaza.
-RFC_RECEPTOR_INVOXA = 'CIN200115AB3'
+# Este valor es solo el *respaldo*: la fuente de verdad es CONFIGURACION_SISTEMA.rfc
+# (editable desde la pantalla de Configuración) una vez que su SQL se aplique a mano.
+RFC_RECEPTOR_INVOXA = os.environ.get('RFC_RECEPTOR_INVOXA', 'ISO260115AB3')
 

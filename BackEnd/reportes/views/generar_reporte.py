@@ -1,6 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 
 from ..services import generar_reporte_sistema, generar_reporte_personal, GenerarReporteError
 
@@ -32,7 +33,9 @@ def _validar_y_extraer(datos):
     }
 
 
-class GenerarReporteSistemaView(APIView):
+class GenerarReporteSistemaView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GDA']
+
     def post(self, request):
         try:
             datos = _validar_y_extraer(request.data)
@@ -46,7 +49,7 @@ class GenerarReporteSistemaView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class GenerarReportePersonalView(APIView):
+class GenerarReportePersonalView(RolRequeridoMixin, APIView):
     def post(self, request):
         try:
             datos = _validar_y_extraer(request.data)

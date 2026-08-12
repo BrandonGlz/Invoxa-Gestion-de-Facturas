@@ -1,6 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 
 from ..services import guardar_programacion, obtener_programacion_activa, GenerarReporteError
 
@@ -22,7 +23,9 @@ def _validar_y_extraer(datos):
     }
 
 
-class ProgramarReporteSistemaView(APIView):
+class ProgramarReporteSistemaView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GDA']
+
     def get(self, request):
         programacion = obtener_programacion_activa('sistema')
         return Response(programacion, status=status.HTTP_200_OK)
@@ -40,7 +43,7 @@ class ProgramarReporteSistemaView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class ProgramarReportePersonalView(APIView):
+class ProgramarReportePersonalView(RolRequeridoMixin, APIView):
     def get(self, request):
         num_usuario = request.query_params.get('num_usuario')
         if not num_usuario:

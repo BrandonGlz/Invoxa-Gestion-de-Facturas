@@ -101,3 +101,12 @@ INSERT INTO FACTURA_CONCEPTO (factura, concepto, cantidad, precio_unitario, subt
 (3, 3, 1, 500.00, 500.00),
 (3, 2, 4, 45.11, 180.44),
 (3, 5, 1, 144.00, 144.00);
+
+-- Configuracion del sistema (renglon unico). dia_corte y max_antiguedad_dias
+-- arrancan en NULL: el dia de corte se resuelve dinamicamente al ultimo dia del
+-- mes actual mientras nadie lo fije a un dia concreto.
+INSERT INTO CONFIGURACION_SISTEMA
+    (razon_social, rfc, celular, correo, moneda, plazo_pago_dias, dia_corte, max_antiguedad_dias)
+VALUES
+    ('Invoxa Soluciones S.A. de C.V.', 'ISO260115AB3', '6641234567',
+     'Contacto.invoxa@gmail.com', 'MXN', 30, NULL, NULL);

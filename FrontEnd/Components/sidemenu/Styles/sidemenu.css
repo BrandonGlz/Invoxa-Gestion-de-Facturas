@@ -42,3 +42,118 @@
     border-radius: 32px 0 0 32px;
 }
 
+/* ---- Item expandible (Facturas: sub-opciones) ---- */
+
+.sidemenu-item-expandible {
+    display: flex;
+    flex-direction: column;
+}
+
+/* El botón de Facturas NO se toca: queda idéntico a los demás módulos y pinta
+   su propio pill con las reglas de `.sidemenu-container button`. La pestaña
+   se superpone en absolute, así que el azul del pill corre parejo por debajo
+   sin que haya que recortar ni redimensionar nada. */
+.sidemenu-fila-principal {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* Sin fondo ni bordes redondeados propios: es solo el chevron encima del pill.
+   Este selector es (0,2,0) y `.sidemenu-container button:hover` es (0,2,1),
+   por eso el hover se vuelve a neutralizar abajo con (0,3,0). */
+.sidemenu-container .sidemenu-btn-expandir {
+    position: absolute;
+    right: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    color: #002244;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    margin: 0;
+    transition: transform 0.2s ease;
+}
+
+.sidemenu-container .sidemenu-btn-expandir:hover {
+    background-color: transparent;
+    border-radius: 0;
+}
+
+.sidemenu-container .sidemenu-btn-expandir[aria-expanded="true"] {
+    transform: translateY(-50%) rotate(180deg);
+}
+
+/* El submenú solo aporta el ritmo vertical; la sangría de cada sub-item la
+   pone `.sidemenu-subitem`, no este contenedor. */
+.sidemenu-submenu {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 10px;
+}
+
+.sidemenu-submenu[hidden] {
+    display: none;
+}
+
+/* Mismo caso para los módulos que `aplicarVisibilidadPorRol()` oculta según el
+   rol: el display:flex de los bloques de arriba le gana al [hidden] nativo. */
+.sidemenu-container button[hidden],
+.sidemenu-container .sidemenu-btn-expandir[hidden] {
+    display: none;
+}
+
+/* Sangría propia (24px más que los 16px de `.sidemenu-container button`) para
+   que PENDIENTES se lea como pestaña hija de FACTURAS y no como otro módulo
+   raíz. El `width` se recorta en esos mismos 24px: como el pill de
+   :hover/.active redondea solo el lado izquierdo y sangra hasta el borde
+   derecho del contenedor, si el ancho no bajara en la misma proporción el
+   pill se desbordaría. El resto del layout (padding, gap, ícono) se hereda. */
+.sidemenu-container .sidemenu-subitem {
+    margin-left: 40px;
+    width: calc(100% - 40px);
+}
+
+/* Empuja el badge al extremo derecho sin alterar el gap ícono-texto. */
+.sidemenu-container .sidemenu-subitem .invoxa-badge-contador {
+    margin-left: auto;
+}
+
+/* El ícono de PENDIENTES toma el mismo tamaño que los demás módulos vía
+   .btn-icon, pero necesita flex-shrink propio para no encogerse: el sub-item
+   es más angosto que un botón raíz y además carga el badge del contador. */
+.sidemenu-container .sidemenu-subitem .btn-icon {
+    flex-shrink: 0;
+}
+
+.invoxa-badge-contador {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--rojo-peligro, #E74C3C);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* El display:inline-flex del bloque de arriba le gana al [hidden] nativo:
+   sin esto el badge muestra "0" en vez de desaparecer cuando no hay
+   pendientes. */
+.invoxa-badge-contador[hidden] {
+    display: none;
+}
+

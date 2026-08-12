@@ -1,3 +1,7 @@
+import { mostrarToast } from "../../../Js/Alertas.js";
+import { escaparHtml, escaparAtributo } from "../../../Js/Escapar.js";
+import { mensajeErrorSeguro } from "../../../Js/Errores.js";
+
 const URL_API_KPIS = "http://localhost:8000/api/kpis/proveedores/";
 const URL_API_TABLA = "http://localhost:8000/api/proveedores/tabla/";
 const URL_API_INSERT = "http://localhost:8000/api/proveedores/insert/";
@@ -13,9 +17,19 @@ const ICONOS = {
 
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Proveedores que trae cada página de la API. El backend pagina por offset y el
+// buscador sigue trabajando en el cliente, sobre lo que ya se descargó.
+const TAMANO_PAGINA = 50;
+
 let proveedoresCompletos = [];
 let sucursalesCompletas = [];
 let numProveedorEditando = null;
+
+// Paginación: última página traída, si el servidor dice que quedan más, y una
+// bandera para no disparar dos peticiones encimadas con doble clic.
+let paginaProveedores = 0;
+let hayMasProveedores = false;
+let cargandoProveedores = false;
 
 function obtenerSesion() {
     const bruto = sessionStorage.getItem('invoxa_session');
@@ -27,18 +41,37 @@ function obtenerSesion() {
     }
 }
 
+// Ruta de login, la misma que usa Js/Main.js cuando no hay sesión activa.
+const RUTA_LOGIN = "/Invoxa/FrontEnd/Components/login/login.html";
+
 async function peticionJson(url, opciones) {
-    const respuesta = await fetch(url, opciones);
+    // credentials:'include' manda la cookie de sesión del backend; sin ella
+    // todas las llamadas responderían 401.
+    const respuesta = await fetch(url, { ...opciones, credentials: 'include' });
+
+    // 401: la sesión del servidor caducó (o nunca existió). No hay nada que
+    // mostrar, se limpia el rastro local y se vuelve al login.
+    if (respuesta.status === 401) {
+        sessionStorage.removeItem('invoxa_session');
+        window.location.replace(RUTA_LOGIN);
+        throw new Error("Tu sesión expiró.");
+    }
+
     const tipoContenido = respuesta.headers.get("content-type") || "";
 
     if (!tipoContenido.includes("application/json")) {
-        throw new Error(`El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`);
+        throw new Error(mensajeErrorSeguro(
+            respuesta.status,
+            `El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`
+        ));
     }
 
     const resultado = await respuesta.json();
 
     if (!respuesta.ok) {
-        throw new Error(resultado.error || "Ocurrió un error inesperado en el servidor.");
+        // mensajeErrorSeguro deja pasar los mensajes de negocio (400/403/404) y
+        // reemplaza los de 5xx, que pueden traer una traza del backend.
+        throw new Error(mensajeErrorSeguro(respuesta.status, resultado.error));
     }
 
     return resultado;
@@ -58,7 +91,7 @@ async function cargarKpis() {
     let info = null;
 
     try {
-        const respuesta = await fetch(URL_API_KPIS);
+        const respuesta = await fetch(URL_API_KPIS, { credentials: 'include' });
         if (!respuesta.ok) throw new Error("La API de KPIs respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
@@ -70,24 +103,69 @@ async function cargarKpis() {
     pintarKpis(info);
 }
 
-async function cargarProveedores() {
+// Trae una página de proveedores. Con `reiniciar` (el caso normal: primera
+// carga o recarga tras guardar) descarta lo que había y pide la página 1; sin
+// él, concatena la siguiente página a lo que ya está en memoria.
+async function cargarProveedores({ reiniciar = true } = {}) {
+    if (cargandoProveedores) return;
+    cargandoProveedores = true;
+
+    if (reiniciar) {
+        proveedoresCompletos = [];
+        paginaProveedores = 0;
+        hayMasProveedores = false;
+    }
+
+    const pagina = paginaProveedores + 1;
+
     try {
-        const respuesta = await fetch(URL_API_TABLA);
+        const respuesta = await fetch(
+            `${URL_API_TABLA}?pagina=${pagina}&tamano_pagina=${TAMANO_PAGINA}`,
+            { credentials: 'include' },
+        );
         if (!respuesta.ok) throw new Error("La API de proveedores respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
-        proveedoresCompletos = Array.isArray(datos) ? datos : [];
+        const resultados = Array.isArray(datos?.resultados) ? datos.resultados : [];
+
+        proveedoresCompletos = proveedoresCompletos.concat(resultados);
+        paginaProveedores = pagina;
+        hayMasProveedores = Boolean(datos?.hay_mas);
     } catch (error) {
         console.error("Error al cargar proveedores:", error);
-        proveedoresCompletos = [];
+        hayMasProveedores = false;
+    } finally {
+        cargandoProveedores = false;
     }
 
-    pintarTabla(proveedoresCompletos);
+    // Se repinta con aplicarBusqueda y no con pintarTabla directo para que, al
+    // traer una página nueva, siga respetándose lo que haya escrito el usuario
+    // en el buscador.
+    aplicarBusqueda();
+    actualizarBotonCargarMas();
+}
+
+function actualizarBotonCargarMas() {
+    const boton = document.getElementById("btnCargarMasProveedores");
+    if (!boton) return;
+
+    boton.hidden = !hayMasProveedores;
+    boton.disabled = cargandoProveedores;
+    boton.textContent = cargandoProveedores ? "Cargando…" : "Cargar más proveedores";
+}
+
+async function cargarMasProveedores() {
+    const boton = document.getElementById("btnCargarMasProveedores");
+    if (boton) {
+        boton.disabled = true;
+        boton.textContent = "Cargando…";
+    }
+    await cargarProveedores({ reiniciar: false });
 }
 
 async function cargarSucursales() {
     try {
-        const respuesta = await fetch(URL_API_SUCURSALES);
+        const respuesta = await fetch(URL_API_SUCURSALES, { credentials: 'include' });
         if (!respuesta.ok) throw new Error("La API de sucursales respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
@@ -130,11 +208,11 @@ function pintarTabla(lista) {
         const fila = document.createElement("tr");
 
         fila.innerHTML = `
-            <td>${proveedor.nombre ?? ""}</td>
-            <td>${proveedor.rfc ?? ""}</td>
-            <td>${proveedor.correo ?? ""}</td>
+            <td>${escaparHtml(proveedor.nombre)}</td>
+            <td>${escaparHtml(proveedor.rfc)}</td>
+            <td>${escaparHtml(proveedor.correo)}</td>
             <td>${obtenerBadgeEstado(proveedor.estado)}</td>
-            <td>${proveedor.facturas ?? 0}</td>
+            <td>${escaparHtml(proveedor.facturas ?? 0)}</td>
             <td>
                 <div class="invoxa-acciones-celda">
                     ${crearBotonEditar(proveedor.num)}
@@ -148,7 +226,7 @@ function pintarTabla(lista) {
 
 function obtenerBadgeEstado(estado) {
     const clase = estado === "Habilitado" ? "invoxa-badge-verde" : "invoxa-badge-rojo";
-    return `<span class="invoxa-badge-estado ${clase}">${estado ?? ""}</span>`;
+    return `<span class="invoxa-badge-estado ${clase}">${escaparHtml(estado)}</span>`;
 }
 
 function crearBotonEditar(numProveedor) {
@@ -201,7 +279,7 @@ function crearFilaContacto(correo) {
     fila.className = "invoxa-proveedores-contacto-fila";
     fila.innerHTML = `
         <div class="invoxa-proveedores-contacto-campo">
-            <input type="email" class="invoxa-input" value="${correo ?? ""}" placeholder="contacto@proveedor.com">
+            <input type="email" class="invoxa-input" value="${escaparAtributo(correo)}" placeholder="contacto@proveedor.com">
             <span class="invoxa-proveedores-contacto-mensaje-error"></span>
         </div>
         <button type="button" class="invoxa-proveedores-contacto-accion invoxa-proveedores-eliminar" data-accion="eliminar" title="Eliminar">
@@ -299,7 +377,7 @@ function configurarNuevaSucursal() {
         const correo = document.getElementById("nsCorreo").value.trim();
 
         if (!nombre || !celular || !correo) {
-            alert("Completa nombre, teléfono y correo de la sucursal.");
+            mostrarToast("Completa nombre, teléfono y correo de la sucursal.", "error");
             return;
         }
 
@@ -316,7 +394,7 @@ function configurarNuevaSucursal() {
             box.classList.add("invoxa-oculto");
         } catch (error) {
             console.error("Error al dar de alta la sucursal:", error);
-            alert("No se pudo dar de alta la sucursal: " + error.message);
+            mostrarToast("No se pudo dar de alta la sucursal: " + error.message, "error");
         }
     });
 }
@@ -332,6 +410,9 @@ function limpiarNuevaSucursal() {
 
 function abrirModalAgregar() {
     numProveedorEditando = null;
+    // El modal es compartido con "Editar": reactiva los campos que ese flujo
+    // pudo haber dejado bloqueados.
+    aplicarPermisosCamposProveedor(false);
     document.getElementById("proveedorModalTitulo").textContent = "Agregar proveedor";
     document.getElementById("pNombre").value = "";
     document.getElementById("pRfc").value = "";
@@ -342,11 +423,27 @@ function abrirModalAgregar() {
     document.getElementById("proveedorModalOverlay").classList.add("invoxa-modal-abierto");
 }
 
+// Campos de identidad del proveedor: gerencia general solo puede tocar los
+// contactos, así que al editar se le bloquean (el backend además los ignora).
+const CAMPOS_IDENTIDAD_PROVEEDOR = ["pNombre", "pRfc", "pEstado", "pSucursal"];
+
+function aplicarPermisosCamposProveedor(soloContactos) {
+    CAMPOS_IDENTIDAD_PROVEEDOR.forEach(id => {
+        const campo = document.getElementById(id);
+        if (campo) campo.disabled = soloContactos;
+    });
+
+    // Dar de alta una sucursal no tiene sentido si no se puede asignar.
+    const btnNuevaSucursal = document.getElementById("btnNuevaSucursal");
+    if (btnNuevaSucursal) btnNuevaSucursal.disabled = soloContactos;
+}
+
 async function abrirModalEditar(numProveedor) {
     try {
         const proveedor = await peticionJson(URL_API_PROVEEDOR(numProveedor));
 
         numProveedorEditando = numProveedor;
+        aplicarPermisosCamposProveedor(obtenerSesion()?.rol_codigo === 'GGL');
         document.getElementById("proveedorModalTitulo").textContent = "Editar proveedor";
         document.getElementById("pNombre").value = proveedor.nombre || "";
         document.getElementById("pRfc").value = (proveedor.rfc || "").trim();
@@ -361,7 +458,7 @@ async function abrirModalEditar(numProveedor) {
         document.getElementById("proveedorModalOverlay").classList.add("invoxa-modal-abierto");
     } catch (error) {
         console.error("Error al cargar el proveedor:", error);
-        alert("No se pudo cargar el proveedor: " + error.message);
+        mostrarToast("No se pudo cargar el proveedor: " + error.message, "error");
     }
 }
 
@@ -379,12 +476,12 @@ async function guardarProveedor() {
     const contactos = obtenerContactos();
 
     if (!nombre || !rfc) {
-        alert("Completa el nombre y el RFC del proveedor.");
+        mostrarToast("Completa el nombre y el RFC del proveedor.", "error");
         return;
     }
 
     if (!contactosSonValidos()) {
-        alert("Revisa el formato de los correos de contacto.");
+        mostrarToast("Revisa el formato de los correos de contacto.", "error");
         return;
     }
 
@@ -400,7 +497,7 @@ async function guardarProveedor() {
         } else {
             const sesion = obtenerSesion();
             if (!sesion || !sesion.num) {
-                alert("No se pudo identificar tu sesión. Vuelve a iniciar sesión e intenta de nuevo.");
+                mostrarToast("No se pudo identificar tu sesión. Vuelve a iniciar sesión e intenta de nuevo.", "error");
                 return;
             }
             payload.num_usuario = sesion.num;
@@ -417,7 +514,7 @@ async function guardarProveedor() {
         cargarProveedores();
     } catch (error) {
         console.error("Error al guardar el proveedor:", error);
-        alert("No se pudo guardar el proveedor: " + error.message);
+        mostrarToast("No se pudo guardar el proveedor: " + error.message, "error");
     }
 }
 
@@ -428,7 +525,13 @@ function configurarModalProveedor() {
     configurarListaContactos();
     configurarNuevaSucursal();
 
-    document.getElementById("btnAgregarProveedor")?.addEventListener("click", abrirModalAgregar);
+    // Dar de alta proveedores es exclusivo del administrador.
+    const btnAgregarProveedor = document.getElementById("btnAgregarProveedor");
+    if (btnAgregarProveedor) {
+        btnAgregarProveedor.hidden = obtenerSesion()?.rol_codigo !== 'ADM';
+        btnAgregarProveedor.addEventListener("click", abrirModalAgregar);
+    }
+
     document.getElementById("proveedorCerrar")?.addEventListener("click", cerrarModalProveedor);
     document.getElementById("btnCancelarProveedor")?.addEventListener("click", cerrarModalProveedor);
     overlay.addEventListener("click", (e) => {
@@ -442,6 +545,7 @@ function configurarModalProveedor() {
 
 function configurarEventos() {
     document.getElementById("proveedoresBuscar")?.addEventListener("input", aplicarBusqueda);
+    document.getElementById("btnCargarMasProveedores")?.addEventListener("click", cargarMasProveedores);
 
     document.getElementById("proveedoresTableBody")?.addEventListener("click", (e) => {
         const boton = e.target.closest(".invoxa-btn-accion");

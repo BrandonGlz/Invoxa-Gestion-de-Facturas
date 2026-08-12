@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 from ..services import SpFacturasService
 from historial.services import HistorialMovimientoService
 
@@ -16,7 +17,9 @@ CAMPOS_REQUERIDOS = [
     "proveedor",
 ]
 
-class SpFacturasView(APIView):
+class SpFacturasView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GGL', 'GDA']
+
     def post(self, request):
         datos = request.data
 
@@ -38,11 +41,13 @@ class SpFacturasView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class ConceptoView(APIView):
+class ConceptoView(RolRequeridoMixin, APIView):
     """
     Alta de un concepto en el catálogo CONCEPTO.
     POST /facturas/conceptos/  { descripcion }
     """
+
+    roles_permitidos = ['ADM', 'GGL', 'GDA']
 
     def post(self, request):
         descripcion = request.data.get("descripcion")
@@ -63,7 +68,7 @@ class ConceptoView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class FacturaConceptoView(APIView):
+class FacturaConceptoView(RolRequeridoMixin, APIView):
     """
     Asocia un concepto a una factura (detalle de línea) en FACTURA_CONCEPTO.
     POST /facturas/conceptos/asociar/  { factura, concepto, cantidad, precio_unitario }
@@ -71,6 +76,8 @@ class FacturaConceptoView(APIView):
     El subtotal de la línea (cantidad * precio_unitario) se calcula en el
     servidor; no se acepta del cliente para evitar inconsistencias.
     """
+
+    roles_permitidos = ['ADM', 'GGL', 'GDA']
 
     CAMPOS_REQUERIDOS = ["factura", "concepto", "cantidad", "precio_unitario"]
 

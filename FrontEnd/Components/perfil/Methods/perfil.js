@@ -1,3 +1,6 @@
+import { mostrarToast } from "../../../Js/Alertas.js";
+import { mensajeErrorSeguro } from "../../../Js/Errores.js";
+
 const URL_API_PERFIL = (numUsuario) => `http://localhost:8000/api/perfil/${numUsuario}/`;
 const URL_API_PERFIL_CONTRASENA = (numUsuario) => `http://localhost:8000/api/perfil/${numUsuario}/contrasena/`;
 
@@ -22,18 +25,37 @@ function nombreCompleto(sesion) {
     return [sesion.nombre_pila, sesion.prim_apell, sesion.seg_apell].filter(Boolean).join(' ') || sesion.usuario || 'Usuario';
 }
 
+// Ruta de login, la misma que usa Js/Main.js cuando no hay sesión activa.
+const RUTA_LOGIN = "/Invoxa/FrontEnd/Components/login/login.html";
+
 async function peticionJson(url, opciones) {
-    const respuesta = await fetch(url, opciones);
+    // credentials:'include' manda la cookie de sesión del backend; sin ella
+    // todas las llamadas responderían 401.
+    const respuesta = await fetch(url, { ...opciones, credentials: 'include' });
+
+    // 401: la sesión del servidor caducó (o nunca existió). No hay nada que
+    // mostrar, se limpia el rastro local y se vuelve al login.
+    if (respuesta.status === 401) {
+        sessionStorage.removeItem('invoxa_session');
+        window.location.replace(RUTA_LOGIN);
+        throw new Error("Tu sesión expiró.");
+    }
+
     const tipoContenido = respuesta.headers.get("content-type") || "";
 
     if (!tipoContenido.includes("application/json")) {
-        throw new Error(`El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`);
+        throw new Error(mensajeErrorSeguro(
+            respuesta.status,
+            `El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`
+        ));
     }
 
     const resultado = await respuesta.json();
 
     if (!respuesta.ok) {
-        throw new Error(resultado.error || "Ocurrió un error inesperado en el servidor.");
+        // mensajeErrorSeguro deja pasar los mensajes de negocio (400/403/404) y
+        // reemplaza los de 5xx, que pueden traer una traza del backend.
+        throw new Error(mensajeErrorSeguro(respuesta.status, resultado.error));
     }
 
     return resultado;
@@ -74,7 +96,7 @@ function configurarFormularioInfo(sesion) {
         const correo = document.getElementById('perfil-correo').value.trim();
 
         if (!nombrePila || !primApell || !segApell || !correo) {
-            alert('Completa nombre, ambos apellidos y correo antes de guardar.');
+            mostrarToast('Completa nombre, ambos apellidos y correo antes de guardar.', 'error');
             return;
         }
 
@@ -93,10 +115,10 @@ function configurarFormularioInfo(sesion) {
             const sesionNueva = { ...sesion, ...perfilActualizado };
             guardarSesion(sesionNueva);
             pintarTarjeta(sesionNueva);
-            alert('Datos personales actualizados correctamente.');
+            mostrarToast('Datos personales actualizados correctamente.', 'exito');
         } catch (error) {
             console.error('Error al actualizar datos personales:', error);
-            alert('No se pudieron guardar los cambios: ' + error.message);
+            mostrarToast('No se pudieron guardar los cambios: ' + error.message, 'error');
         }
     });
 }
@@ -127,12 +149,12 @@ function configurarFormularioSeguridad(sesion) {
         const contrasenaNueva = campoNueva.value;
 
         if (!contrasenaActual || !contrasenaNueva) {
-            alert('Captura tu contraseña actual y la nueva contraseña.');
+            mostrarToast('Captura tu contraseña actual y la nueva contraseña.', 'error');
             return;
         }
 
         if (!REGEX_CONTRASENA.test(contrasenaNueva)) {
-            alert('La nueva contraseña debe tener entre 8 y 20 caracteres, con al menos una mayúscula y un número.');
+            mostrarToast('La nueva contraseña debe tener entre 8 y 20 caracteres, con al menos una mayúscula y un número.', 'error');
             return;
         }
 
@@ -148,10 +170,10 @@ function configurarFormularioSeguridad(sesion) {
 
             campoActual.value = '';
             campoNueva.value = '';
-            alert('Contraseña actualizada correctamente.');
+            mostrarToast('Contraseña actualizada correctamente.', 'exito');
         } catch (error) {
             console.error('Error al actualizar la contraseña:', error);
-            alert('No se pudo actualizar la contraseña: ' + error.message);
+            mostrarToast('No se pudo actualizar la contraseña: ' + error.message, 'error');
         }
     });
 }

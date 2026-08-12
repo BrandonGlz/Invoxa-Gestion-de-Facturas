@@ -5,6 +5,7 @@ const procesarActualizacion = async (correo, codigo, nuevaContra) => {
         if (contenedorError) contenedorError.textContent = '';
         const peticion = await fetch(endpoint, {
             method: 'POST',
+            credentials: 'include',
             headers: {
                 'Content-Type': 'application/json'
             },

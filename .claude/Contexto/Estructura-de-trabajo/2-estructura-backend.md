@@ -89,13 +89,14 @@ Toda app de módulo con funcionalidad sigue el mismo patrón:
 | App | Estado |
 |---|---|
 | `dashboard` | KPIs y gráficas (`KpiFacturasView`, `GraficaBarrasView`, `GraficaPastelView`) |
-| `facturas` | Listado/detalle, alta manual (+ conceptos), autorizar, pagos (comprobante + PDF descargables), carga/descarga de XML, ingesta IMAP (incompleta) |
+| `facturas` | Listado/detalle, alta manual (+ conceptos), autorizar, pagos (comprobante + PDF descargables), carga/descarga de XML, ingesta IMAP (incompleta), registra movimientos en historial |
 | `proveedores` | Listado (`ProveedoresListView`); antes vivía junto con facturas, se separó por ser módulo propio del frontend |
-| `usuarios` | Login, recuperar contraseña y actualizar contraseña (flujo por correo con código) |
+| `usuarios` | Login, recuperar/actualizar contraseña (flujo por correo), gestión completa (KPI, tabla, CRUD) con generación automática de username |
 | `perfil` | Ver/editar datos personales y cambiar contraseña estando logueado |
-| `reportes` | KPIs, tabla, generación/programación de `.xlsx` y descarga |
-| `historial` | Auditoría de movimientos: KPI y listado (`KpiHistorialView`, `HistorialDetalleListView`). BD separada (`invoxa_movimientos_db`). Ya consumido por `facturas` en cada mutación de estado. |
-| `configuracion` | App registrada, `views/`/`services/` **vacíos** — pendiente de implementar |
+| `reportes` | KPIs, tabla, generación/programación de `.xlsx` y descarga, dispara notificaciones en ejecución de programaciones |
+| `historial` | Auditoría de movimientos: KPI y listado (`KpiHistorialView`, `HistorialDetalleListView`). BD separada (`invoxa_movimientos_db`). Ya consumido por `facturas` en cada mutación de estado. Tipo de movimiento `MOD` (infraestructura sin emisor todavía). |
+| `notificaciones` | Campana de notificaciones internas: listado (`NotificacionesListView`), marcar leídas (`MarcarLeidasNotificacionesView`). Scheduler genera alertas de vencimiento cada 24h. |
+| `configuracion` | Parámetros globales del sistema (razón social, RFC, teléfono, correo, moneda, plazo pago, día corte, antigüedad máxima): `ConfiguracionService.obtener_configuracion()`, `.actualizar_configuracion()` vía SP |
 
 ## Base de datos (`BackEnd/database/*.sql`)
 
@@ -110,14 +111,27 @@ migraciones de Django.
   lógica de inserción/actualización; los services las invocan vía `CALL`.
 - `views.sql` — vistas que alimentan KPIs/gráficas de dashboard y reportes
   (`VW_Dashboard_KPI`, `VW_Grafica_Barras`, `VW_Grafica_Pastel`, `VW_Facturas`,
-  `VW_Proveedores_List`, `VW_Reportes_KPI`, `VW_Reportes_List`,
-  `VW_Reportes_Detalle_Facturas`).
+  `VW_Proveedores_List`, `VW_Usuarios_KPI`, `VW_Usuarios_Detalle_List`, `VW_Reportes_KPI`,
+  `VW_Reportes_List`, `VW_Reportes_Detalle_Facturas`).
 - `query.sql` — queries de referencia ad hoc (incluye la query de detalle que se convirtió en
   `VW_Reportes_Detalle_Facturas`, dejada como referencia de diseño).
 
 > Al agregar un stored procedure o vista nuevos: agregarlo al `.sql` correspondiente **y
 > anotar en el reporte/commit que debe aplicarse a mano** a cualquier BD existente. No hay
 > runner de migraciones para esto. Ver la regla de base de datos en `1-reglas.md`.
+>
+> **IMPORTANTE — Cómo aplicar SQL incremental:**
+> - **`create.sql` es SOLO para inicialización desde cero** — contiene `DROP DATABASE` y `CREATE DATABASE`
+>   al inicio, y está diseñado para reproducir el esquema completo. **Nunca** correr este archivo
+>   contra una BD existente con datos; causará errores "relation already exists" en cada tabla
+>   preexistente.
+> - **Para agregar SQL nuevo a BD existente:** extraer SOLO el bloque de `CREATE TABLE` / `CREATE INDEX`
+>   / `CREATE PROCEDURE` correspondiente de `create.sql` (no más archivos, solo ese fragmento), y
+>   pasarlo a `docker exec -i invoxa_postgres psql -U invoxa_admin -d invoxa_db`. El comando real es:
+>   ```bash
+>   echo "CREATE TABLE nueva_tabla ( ... );" | docker exec -i invoxa_postgres psql -U invoxa_admin -d invoxa_db
+>   ```
+>   o guardar el bloque en un archivo temporal y hacer `docker exec -i invoxa_postgres psql -U invoxa_admin -d invoxa_db < bloque.sql`.
 
 ### Segunda conexión Postgres: `invoxa_movimientos_db`
 
@@ -129,6 +143,35 @@ El módulo `historial` usa una base de datos Postgres separada llamada **`invoxa
 de estado en `facturas` (inserción, autorización, rechazo, pago, etc.) vía `CALL
 sp_registrar_movimiento(...)`. Los endpoints de `historial` consultan esa auditoría; `facturas`
 las consume internamente sin exponerlas al frontend fuera de los logs.
+
+### Tabla USUARIO y gestión de usuarios
+
+La tabla `USUARIO` en `create.sql` contiene `ultimo_acceso TIMESTAMP NULL`, actualizado por
+`LoginService.registrar_acceso(num_usuario)` tras un login exitoso. Las vistas asociadas son:
+
+- **`VW_Usuarios_KPI`** — KPIs para el widget: `total_usuarios`, `activos` (WHERE
+  `ultimo_acceso IS NOT NULL`), `habilitados` (estado='HAB'), `deshabilitados`
+  (estado='DES').
+- **`VW_Usuarios_Detalle_List`** — tabla: `num`, `usuario` (nombre de login), `nombre`
+  (concatenado de persona), `correo`, `estado`, `rol`, `ultimo_acceso` (sin transformación,
+  el frontend lo convierte a hora local vía `formatearUltimoAcceso()`).
+
+Endpoints de gestión (`usuarios/services/gestion_usuarios_svc.py` y
+`usuarios/views/gestion_usuarios.py`):
+- `POST /api/usuarios/persona/` (`PersonaInsertView`) — inserta solo en `PERSONA`, retorna
+  `num_persona`.
+- `POST /api/usuarios/insert/` (`UsuarioInsertView`) — crea el usuario a partir de
+  `num_persona`; genera automáticamente el nombre de login (username): inicial del nombre +
+  primer apellido, normalizado a ASCII, con dedup numérico si existe (`MGarcia`,
+  `MGarcia2`, etc.). Acepta `num_persona`, `rol`, `estado`, `contrasena`.
+- `GET /api/usuarios/<num>/` (`UsuarioUpdateView.get`) — precarga datos para editar
+  (JOIN persona+usuario).
+- `PATCH /api/usuarios/<num>/` (`UsuarioUpdateView.patch`) — actualiza persona+usuario
+  juntos. Si se manda `contrasena` nueva, EXIGE `contrasena_actual` (validada contra la
+  guardada); 401 si no coincide. Sin `contrasena`, solo actualiza datos/rol/estado.
+
+Los endpoints de login/recuperar/actualizar contraseña (flujo por correo) siguen sin cambios
+(`LoginService`, `RecuperarService`).
 
 ## Carga de facturas por XML (CFDI)
 
@@ -163,7 +206,7 @@ por `factura.num`:
 - `GET /api/facturas/<num>/descargar-pdf/` (`DescargaPdfFacturaView` →
   `facturas/services/descargar_pdf_svc.py`) devuelve el PDF (`factura.factura_pdf`) como
   adjunto `application/pdf`. 404 si no existe o no tiene PDF.
-- `GET /api/facturas/<num>/descargar-comprobante/` (`DescargarComprobanteView` →
+- `GET /api/facturas/<num>/descargar-comprobante/` (`DescargaComprobanteFacturaView` →
   `facturas/services/descargar_comprobante_svc.py`) devuelve el comprobante de pago
   (`comp_pago.archivo`) como adjunto `application/pdf` (MIME detectado según
   `comp_pago.archivo_tipo`). 404 si no existe pago con comprobante.
@@ -178,8 +221,9 @@ backend:
 - `PATCH /api/facturas/pago/` (`PagoFacturaView` → `PagoService.registrar_pago`) recibe
   `multipart/form-data` (archivo del comprobante + `fecha`/`monto_pagado`/`cuenta` +
   `facturas` (lista) + `num_usuario`). Valida proveedor único, monto exacto y estado
-  "Autorizada"; crea el registro `comp_pago` (columnas `archivo` BYTEA, `archivo_tipo`
-  VARCHAR) y actualiza las facturas cubiertas. Lanza `PagoError` (hereda de `ServiceError`,
+  "Autorizada"; crea el registro `comp_pago` (columnas `archivo` BYTEA, `archivo_tipo` VARCHAR,
+  `num_usuario` INT NULL para auditoría, `justificacion` TEXT NULL para notas del pago) y
+  actualiza las facturas cubiertas. Lanza `PagoError` (hereda de `ServiceError`,
   ver `core/errors.py`) si hay problemas.
 
 ## Perfil de usuario
@@ -256,13 +300,167 @@ Jobs registrados:
 para probar sin esperar al scheduler, o como alternativa si se prefiere engancharlo a cron en
 vez del scheduler en proceso.
 
-## Autenticación y CORS
+## Configuración global del sistema
+
+La tabla `CONFIGURACION_SISTEMA` (un solo renglón) almacena parámetros globales: razón social,
+RFC, teléfono, correo, moneda, plazo de pago en días, día de corte (para reportes/gráficas) y
+antigüedad máxima (para filtros de listados). 
+
+- **`GET /api/configuracion/`** (`ConfiguracionView`) devuelve los parámetros; si `dia_corte` es
+  NULL en la BD, se resuelve aquí al último día del mes actual (modo "automático").
+- **`PATCH /api/configuracion/`** actualiza solo los campos presentes en el body vía
+  `sp_actualizar_configuracion_sistema` (update parcial). Si se manda `dia_corte` o
+  `max_antiguedad_dias` explícitamente con valor NULL, se escriben como NULL (volver a automático
+  / sin límite); si la clave no viene en absoluto, no se toca.
+
+## Notificaciones internas (campana del header)
+
+App `notificaciones`: sistema de alertas en tiempo real para eventos críticos (vencimiento de
+facturas, XMLs pendientes, reportes generados, etc.). No expone datos de UI, solo notificaciones
+en tabla central `NOTIFICACION` → `NOTIFICACION_USUARIO`.
+
+### Componentes
+
+- **`notificaciones/services/notificaciones_svc.py`**:
+  - `crear_notificacion(tipo, titulo, descripcion, modulo, referencia_num=None, roles=None, num_usuario=None)`
+    — crea registro en `NOTIFICACION` + inserta filas en `NOTIFICACION_USUARIO` (resuelve destinatarios
+    por rol o usuario específico). Atrapa excepciones internas (nunca falla una mutación por culpa de
+    la notificación).
+  - `obtener_notificaciones(num_usuario)` — retorna últimas 50 notificaciones del usuario + conteo de
+    no leídas, ordenadas reciente primero.
+  - `marcar_leidas(num_usuario, num_notificacion=None)` — marca leída una notificación específica o
+    todas de ese usuario (update `leida = true`).
+
+- **`notificaciones/services/vencimientos_svc.py`**:
+  - `generar_notificaciones_vencimiento(hoy, umbral_dias=7)` — job que corre cada 24 horas.
+    Consulta `FACTURA.limite_pago` directamente (NO usa estado `'VEN'` porque ese estado no se asigna
+    en código hoy). Lógica: "próximas a vencer" en ventana de 7 días → notifican UNA VEZ (control
+    interno con timestamp); "vencidas" (fecha pasada) → notifican en cada corrida mientras sigan sin
+    pagarse o rechazarse. Destinatarios: `['ADM', 'CPP']`.
+
+- **`notificaciones/views/notificaciones.py`**:
+  - `NotificacionesListView` (GET `/api/notificaciones/`) — lee `num_usuario` de `request.session['num']`,
+    no del body/URL (a propósito: evita anti-patrón de RBAC ya documentado). Retorna últimas 50 +
+    conteo no leídas.
+  - `MarcarLeidasNotificacionesView` (PATCH `/api/notificaciones/leidas/`) — marca leídas. Body: JSON
+    con `num` (opcional, específica) o vacío (todas). Envuelta en try/except (nunca lanza excepciones
+    a cliente — patrón de robustez igual a `crear_notificacion`).
+
+- **`notificaciones/scheduler.py`** — job `notificaciones_vencimiento` registrado en el scheduler
+  compartido `core/scheduler.py`, corre cada 24 horas.
+
+- **`notificaciones/apps.py`** — `NotificacionesConfig`, arranca scheduler en `ready()` con guard
+  `RUN_MAIN` (evita duplicación en autoreloader).
+
+### Puntos de enganche (tipos de notificación)
+
+6 eventos en el código disparan notificaciones:
+
+| Tipo | Descripción | Destinatarios | Origen |
+|---|---|---|---|
+| `VENCE` | Factura próxima a vencer (7 días) | ADM, CPP | Scheduler diario en `vencimientos_svc.py` |
+| `XML_PEN` | XML CFDI nuevo pendiente de revisión | ADM, GGL | `facturas/services/ingesta_correo_svc.py` |
+| `FACT_AUTO` | Factura registrada automáticamente vía email | ADM, GGL | `facturas/services/ingesta_correo_svc.py` |
+| `AUT` | Factura autorizada (notifica a CPP) | ADM, CPP | `facturas/views/update_facturas.py` |
+| `REA` | Factura rechazada | ADM, GGL | `facturas/views/update_facturas.py` |
+| `PAG` | Factura pagada | ADM, GGL, GDA | `facturas/views/update_facturas.py` |
+| `REPORTE` | Reporte diario/semanal ejecutado (personal → usuario dueño; sistema → ADM, GDA) | Usuario o roles | `reportes/services/programar_reporte_svc.py` |
+| `DESCARGA` | Descarga de archivo (XML/PDF factura, comprobante de pago, reporte, XML pendiente) | Usuario que descarga | 5 vistas de descarga: `DescargaXmlFacturaView`, `DescargaPdfFacturaView`, `DescargaComprobanteFacturaView`, `DescargaXmlPendienteView`, `DescargaReporteView` |
+
+> **SQL ya aplicado (verificado 2026-08-11):** Tablas `NOTIFICACION` y `NOTIFICACION_USUARIO` +
+> índice `idx_notif_usuario_leida` **ya existen en la BD real** (`invoxa_db`); el usuario las
+> aplicó a mano y `GET /api/notificaciones/` responde 200 con datos. Si se levanta una BD desde
+> cero, el SQL está en `BackEnd/database/create.sql`. Esquema: `NOTIFICACION(id, tipo, titulo, descripcion, modulo,
+> referencia_num, fecha_creacion)` + `NOTIFICACION_USUARIO(num, num_notificacion, leida,
+> fecha_lectura)` + `CREATE INDEX idx_notif_usuario_leida ON NOTIFICACION_USUARIO(usuario, leida)`.
+> Mejora performance al marcar leídas en masa.
+
+## Autenticación y control de acceso (RBAC)
+
+### Sesión real del backend
+
+Desde la iteración de RBAC (2026-08-09), el backend **crea sesiones Django reales** en el login:
+
+- `usuarios/views/querys_login.py` — `LoginView.post()` valida credenciales vía
+  `LoginService.validar_credenciales()` (que ahora también trae `rol_codigo` de la tabla `ROL`)
+  y escribe en `request.session`: `num`, `rol_codigo`, `usuario`. **Nota:** `rol_codigo` es la
+  clave del rol (`'ADM'`, `'GGL'`, `'GDA'`, `'CPP'`); `rol` (la descripción) se guardaba antes
+  solo en frontend.
+- `LogoutView` nuevo — `POST /api/logout/`, invoca `request.session.flush()`. Registrado en
+  `api/urls.py`. Previamente no había logout real.
+- `CORS_ALLOW_CREDENTIALS = True` en `settings.py` — necesario para que el navegador mande/reciba
+  la cookie de sesión con credenciales.
+
+### Protección por rol: `core/permisos.py`
+
+Archivo nuevo que centraliza RBAC. Componentes:
+
+- **`SesionRequerida`** — excepción `APIException` con `status_code = 401` (no hereda de
+  `NotAuthenticated` de DRF porque este degrada a 403 cuando falta `WWW-Authenticate`). Se lanza
+  si no hay sesión o `rol_codigo` es inválido.
+- **`TieneRolPermitido`** — `BasePermission` de DRF. `has_permission()` revisa que exista
+  `request.session.get('rol_codigo')` válido (lanza 401 si falta/inválido). Si la view define
+  `roles_permitidos` (lista de códigos), valida que el rol esté en ella (lanza 403 si no).
+  Si `roles_permitidos = None` (default), solo exige sesión válida, sin restricción de rol.
+- **`RolRequeridoMixin`** — mixin para `APIView`: fija `permission_classes = [TieneRolPermitido]` y
+  expone `roles_permitidos = None` como atributo de clase. Patrón de uso:
+  ```python
+  class AutorizarFacturaView(RolRequeridoMixin, APIView):
+      roles_permitidos = ['ADM', 'GGL', 'GDA']
+  ```
+
+### Mapeo de endpoints → roles
+
+25 vistas llevan `RolRequeridoMixin`. Las 4 vistas de login/logout (incluyendo recuperación de
+contraseña) quedan públicas, sin mixin. Restricciones por app:
+
+| App | Vista | roles_permitidos |
+|---|---|---|
+| dashboard | `KpiFacturasView`, `GraficaBarrasView`, `GraficaPastelView` | `None` (los 4 roles) |
+| facturas (lectura) | `FacturasView`, `FacturaDetalleView`, descargas XML/PDF/comprobante | `None` |
+| facturas (mutaciones) | `SpFacturasView`, `ConceptoView`, `FacturaConceptoView`, `CargaFacturaXmlView`, `AutorizarFacturaView` | `['ADM','GGL','GDA']` |
+| facturas (pago) | `PagoFacturaView` | `['ADM','CPP']` |
+| facturas (rechazos) | `RechazarFacturaView` | `['ADM','GGL']` |
+| facturas (XML pendientes) | `XmlPendientesListView`, `DescargaXmlPendienteView`, `DescartarXmlPendienteView` | `['ADM','GGL']` |
+| proveedores (lectura) | `ProveedoresListView` (lista para selects) | `None` |
+| proveedores (detalle/tabla/KPI) | `ProveedoresDetalleListView`, `KpiProveedoresView`, `SucursalesView` | `['ADM','GGL','GDA']` |
+| proveedores (CRUD) | `ProveedorInsertView` | `['ADM']` |
+| proveedores (edición) | `ProveedorUpdateView` | `['ADM','GGL']` (con restricción de campos para GGL, ver abajo) |
+| usuarios (todo) | `KpiUsuariosView`, `UsuariosDetalleListView`, `PersonaInsertView`, `UsuarioInsertView`, `UsuarioUpdateView` | `['ADM']` |
+| reportes (lectura) | `KpiReportesView`, `ReportesListView` | `None` |
+| reportes (personal) | `GenerarReportePersonalView`, `ProgramarReportePersonalView`, `DescargaReporteView` | `None` (cada usuario su reporte) |
+| reportes (sistema) | `GenerarReporteSistemaView`, `ProgramarReporteSistemaView` | `['ADM','GDA']` |
+| historial | `KpiHistorialView`, `HistorialDetalleListView` | `['ADM','GGL','GDA']` |
+| notificaciones | `NotificacionesListView`, `MarcarLeidasNotificacionesView` | `None` (cada usuario sus propias notificaciones, validado contra `num` en sesión) |
+| perfil (autoservicio) | `PerfilView`, `ActualizarContrasenaPerfilView` | `None` (validado contra `num` en sesión, no por rol) |
+| configuracion | `ConfiguracionView` (GET/PATCH) | `['ADM']` |
+| usuarios (login/logout) | `LoginView`, `RecuperarContraView`, `ActualizarContraView`, `LogoutView` | públicas, sin mixin |
+
+### Restricción de campos: proveedores edición para GGL
+
+`GestionProveedoresService.actualizar_proveedor()` (`proveedores/services/gestion_proveedores_svc.py`)
+recibe parámetro `rol`. Si el rol no es `'ADM'` (ej. GGL), antes de hacer PATCH, relee valores
+actuales de `nombre`, `rfc`, `estado`, `sucursal` de la BD e ignora lo que venga del cliente en
+esos campos — solo aplica cambios en `contactos`. Así GGL puede editar un proveedor pero **solo**
+contactos, aunque mande otros campos en el body (defensa en profundidad contra inyección).
+`ProveedorUpdateView.patch()` pasa `request.session.get('rol_codigo')` como ese `rol`.
+
+### Roles en la BD
+
+Tabla `ROL`: `ADM` Administrador, `GGL` Gerente general, `GDA` Gerente de área, `CPP` Cuentas
+por pagar. Columna `usuario.rol` guarda el código del rol (FK a `ROL.codigo`). Usuario de prueba
+principal: `BGonzalez` = `ADM`.
+
+**Nota:** `insert.sql` documenta usuarios de semilla; la BD real (`invoxa_db` en desarrollo)
+ya divergió: `EValdez` pasó de `ADM` → `GDA`, `ADiaz` pasó de `ADM` → `CPP`, quedan `YSalazar`
+= `ADM`, `IArce` = `GGL`.
+
+## Autenticación y CORS (heredado)
 
 - La autenticación es **propia**, no el sistema de sesiones `contrib.auth` de Django.
   `usuarios.LoginService` valida `usuario`/`contraseña` directamente contra la BD (JOIN a
-  `persona`/`rol`) y devuelve el objeto de sesión completo (`num`, `usuario`, `nombre_pila`,
-  `prim_apell`, `seg_apell`, `correo`, `rol`). El bloqueo de acceso vive en el frontend
-  (ver `3-estructura-frontend.md`).
+  `persona`/`rol`). El bloqueo de acceso en el frontend (ver `3-estructura-frontend.md`) ahora se
+  complementa con protección real de backend por rol.
 - CORS está restringido vía `django-cors-headers` a una lista fija de orígenes localhost en
   `settings.py` (`CORS_ALLOWED_ORIGINS`) — **actualizar esto si el frontend se sirve desde un
   host/puerto distinto.**

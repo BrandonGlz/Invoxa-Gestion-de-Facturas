@@ -1,6 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 
 from ..services import GestionProveedoresService, ProveedorError
 
@@ -19,14 +20,18 @@ def _extraer_datos(datos):
 
     return {
         'nombre': datos.get('nombre').strip(),
-        'rfc': datos.get('rfc').strip(),
+        # El RFC se normaliza (mayúsculas + trim) en el service, junto al resto
+        # de la validación de campos.
+        'rfc': datos.get('rfc'),
         'estado': datos.get('estado').strip(),
         'sucursal': datos.get('sucursal') or None,
         'contactos': [c.strip() for c in contactos if str(c).strip()],
     }
 
 
-class ProveedorInsertView(APIView):
+class ProveedorInsertView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM']
+
     def post(self, request):
         try:
             datos = _extraer_datos(request.data)
@@ -51,7 +56,9 @@ class ProveedorInsertView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class ProveedorUpdateView(APIView):
+class ProveedorUpdateView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GGL']
+
     def get(self, request, num):
         try:
             proveedor = GestionProveedoresService.obtener_proveedor(num)
@@ -66,6 +73,7 @@ class ProveedorUpdateView(APIView):
             datos = _extraer_datos(request.data)
             GestionProveedoresService.actualizar_proveedor(
                 num, datos['nombre'], datos['rfc'], datos['estado'], datos['sucursal'], datos['contactos'],
+                request.session.get('rol_codigo'),
             )
             return Response(
                 {'num': num, 'mensaje': f'Proveedor {num} actualizado correctamente.'},

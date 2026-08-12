@@ -21,6 +21,7 @@ class Migration(migrations.Migration):
                 ('cuenta', models.CharField(max_length=18)),
                 ('archivo', models.BinaryField(db_column='archivo')),
                 ('archivo_tipo', models.CharField(db_column='archivo_tipo', max_length=100)),
+                ('justificacion', models.TextField(blank=True, db_column='justificacion', null=True)),
             ],
             options={
                 'db_table': 'comp_pago',
@@ -193,6 +194,14 @@ class Migration(migrations.Migration):
             options={
                 'db_table': 'usuario',
             },
+        ),
+        migrations.AddField(
+            model_name='comppago',
+            name='num_usuario',
+            field=models.ForeignKey(
+                blank=True, db_column='num_usuario', null=True,
+                on_delete=django.db.models.deletion.SET_NULL, to='core.usuario',
+            ),
         ),
         migrations.CreateModel(
             name='Reporte',

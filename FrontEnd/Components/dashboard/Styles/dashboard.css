@@ -1,9 +1,20 @@
+/* ===== Contenedor de la pantalla ===== */
+/* Ocupa el alto interno de #content: 100vh menos el header (80px) y menos su
+   padding vertical (20px + 20px). Con esto las gráficas ya no adivinan cuánto
+   miden las tarjetas KPI, solo absorben el espacio que sobra con flex. */
+.invoxa-dashboard-page {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - 120px);
+}
+
 /* ===== Tarjetas KPI ===== */
 /* Card blanco que envuelve los 4 KPIs */
 .invoxa-dashboard-kpi {
     display: flex;
     gap: 20px;
     margin-bottom: 20px;
+    flex-shrink: 0;
     width: 100%;
     background: var(--color-blanco);
     padding: 20px;
@@ -135,7 +146,7 @@
     display: flex;
     gap: 20px;
     width: 100%;
-    height: calc(100vh - 300px);
+    flex: 1;
     min-height: 350px;
 }
 

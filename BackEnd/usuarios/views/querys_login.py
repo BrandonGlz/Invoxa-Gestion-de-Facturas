@@ -15,13 +15,45 @@ class LoginView(APIView):
             if not nombre or not contrasena:
                 return Response({'error': 'Credenciales incompletas'}, status=status.HTTP_400_BAD_REQUEST)
 
+            # Bloqueo por intentos (M4). Se resuelve el usuario antes de validar
+            # credenciales porque el contador vive por num de usuario. Si el
+            # nombre no existe no hay a quién bloquear y el flujo sigue igual
+            # que siempre (responde [] con 200).
+            num_usuario_lookup = LoginService.resolver_num_por_nombre(nombre)
+            if num_usuario_lookup is not None and LoginService.esta_bloqueado(num_usuario_lookup):
+                return Response(
+                    {'error': 'Demasiados intentos fallidos. Intenta de nuevo en unos minutos.'},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
             resultado = LoginService.validar_credenciales(nombre, contrasena)
             if resultado:
+                if num_usuario_lookup is not None:
+                    LoginService.resetear_intentos(num_usuario_lookup)
                 LoginService.registrar_acceso(resultado[0]['num'])
+                # Sesión real de Django: es la única fuente de verdad del rol
+                # para el control de acceso (core/permisos.py). El objeto que
+                # se devuelve al frontend es solo para pintar la UI.
+                request.session['num'] = resultado[0]['num']
+                request.session['rol_codigo'] = resultado[0]['rol_codigo']
+                request.session['usuario'] = resultado[0]['usuario']
+            elif num_usuario_lookup is not None:
+                LoginService.registrar_intento_fallido(num_usuario_lookup)
             return Response(resultado, status=status.HTTP_200_OK)
-            
+
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class LogoutView(APIView):
+    """
+    Cierra la sesión de Django. No tiene service porque no hay SQL ni regla de
+    negocio: es gestión de sesión del framework.
+    POST /api/logout/
+    """
+
+    def post(self, request):
+        request.session.flush()
+        return Response({'mensaje': 'Sesión cerrada.'}, status=status.HTTP_200_OK)
 
 class RecuperarContraView(APIView):
     def post(self, request):

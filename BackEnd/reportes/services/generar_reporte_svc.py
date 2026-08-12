@@ -1,11 +1,12 @@
 import io
-from datetime import date
+from datetime import date, datetime
 
 from django.db import connection
 from openpyxl import Workbook
 
 from core.errors import ServiceError
 from core.utils.db import dictfetchall
+from notificaciones.services import crear_notificacion
 
 
 class GenerarReporteError(ServiceError):
@@ -30,6 +31,14 @@ COLUMNAS_DETALLE = [
 ]
 
 FRECUENCIAS_VALIDAS = ("diario", "semanal", "mensual")
+
+# Tope de renglones (una línea de concepto por renglón, ver COLUMNAS_DETALLE)
+# que se admite en un reporte. El .xlsx se arma completo en memoria con
+# openpyxl y después se guarda entero en REPORTE.reporte_xlsx, así que un rango
+# demasiado ancho se traduce en un pico de memoria del proceso de Django. No
+# hay almacenamiento de objetos donde volcarlo por partes, así que en vez de
+# streaming se corta con un aviso y se le pide al usuario acotar el rango.
+MAXIMO_FILAS_REPORTE = 5000
 
 
 def _construir_fechas(dia_desde, mes_desde, dia_hasta, mes_hasta):
@@ -98,7 +107,10 @@ def _insertar_reporte(nombre, num_usuario, xlsx_bytes):
             VALUES (%s, %s, %s, %s)
             RETURNING num;
             """,
-            [nombre, date.today(), num_usuario, xlsx_bytes],
+            # Se guarda la marca de tiempo completa, no solo el día: varios
+            # reportes del mismo día se distinguen por la hora de generación
+            # (reporte.fecha es TIMESTAMP, ver migrate.sql).
+            [nombre, datetime.now(), num_usuario, xlsx_bytes],
         )
         return cursor.fetchone()[0]
 
@@ -124,6 +136,13 @@ def _generar_reporte_con_fechas(frecuencia, alcance, fecha_desde, fecha_hasta, p
         raise GenerarReporteError(
             'No se encontraron facturas para el rango y proveedores seleccionados.', 404
         )
+    if len(filas) > MAXIMO_FILAS_REPORTE:
+        raise GenerarReporteError(
+            f'El rango seleccionado tiene demasiadas facturas para generar un reporte '
+            f'(máximo {MAXIMO_FILAS_REPORTE} renglones y salieron {len(filas)}). '
+            f'Reduce el rango o los proveedores.',
+            400,
+        )
 
     xlsx_bytes = _construir_xlsx(filas)
     nombre = f'reporte-{frecuencia}-{alcance}'
@@ -146,13 +165,33 @@ def _generar_reporte(frecuencia, alcance, dia_desde, mes_desde, dia_hasta, mes_h
     return _generar_reporte_con_fechas(frecuencia, alcance, fecha_desde, fecha_hasta, proveedores, num_usuario)
 
 
+# La notificación se dispara en estos dos wrappers y no en
+# _generar_reporte_con_fechas: esa función interna también la usa el scheduler
+# (programar_reporte_svc.ejecutar_programaciones_pendientes), que ya avisa por su
+# cuenta, así que ponerla ahí notificaría dos veces cada reporte programado.
 def generar_reporte_sistema(frecuencia, dia_desde, mes_desde, dia_hasta, mes_hasta, proveedores, num_usuario):
-    return _generar_reporte(
+    resultado = _generar_reporte(
         frecuencia, 'sistema', dia_desde, mes_desde, dia_hasta, mes_hasta, proveedores, num_usuario
     )
 
+    crear_notificacion(
+        'REPORTE', 'Reporte generado',
+        f'El reporte {resultado["nombre"]} está listo.',
+        'reportes', resultado['num'], roles=['ADM', 'GDA'],
+    )
+
+    return resultado
+
 
 def generar_reporte_personal(frecuencia, dia_desde, mes_desde, dia_hasta, mes_hasta, proveedores, num_usuario):
-    return _generar_reporte(
+    resultado = _generar_reporte(
         frecuencia, 'personal', dia_desde, mes_desde, dia_hasta, mes_hasta, proveedores, num_usuario
     )
+
+    crear_notificacion(
+        'REPORTE', 'Reporte generado',
+        f'Tu reporte {resultado["nombre"]} está listo.',
+        'reportes', resultado['num'], num_usuario=num_usuario,
+    )
+
+    return resultado

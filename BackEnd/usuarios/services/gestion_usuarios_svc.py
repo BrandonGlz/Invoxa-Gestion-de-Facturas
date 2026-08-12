@@ -3,10 +3,50 @@ import unicodedata
 from django.db import connection
 
 from core.errors import ServiceError
+from core.utils.db import dictfetchall
+from core.utils.contrasenas import hashear_contrasena, verificar_contrasena
+from core.utils.validacion import limpiar_texto
 
 
 class UsuarioError(ServiceError):
     pass
+
+
+# Topes reales de las columnas de PERSONA en create.sql: nombre_pila,
+# prim_apell y seg_apell son VARCHAR(20); correo es VARCHAR(50). Los cuatro son
+# NOT NULL.
+MAX_LEN_PERSONA = {
+    'nombre_pila': 20,
+    'prim_apell': 20,
+    'seg_apell': 20,
+    'correo': 50,
+}
+
+
+def _validar_datos_persona(nombre_pila, prim_apell, seg_apell, correo):
+    """
+    Normaliza los cuatro campos de PERSONA y devuelve la tupla ya limpia.
+    Traduce el ValueError de limpiar_texto a UsuarioError para que la view
+    responda 400 con el mensaje, en vez de 500.
+    """
+    valores = {
+        'nombre_pila': nombre_pila,
+        'prim_apell': prim_apell,
+        'seg_apell': seg_apell,
+        'correo': correo,
+    }
+
+    limpios = {}
+    for campo, valor in valores.items():
+        try:
+            limpios[campo] = limpiar_texto(valor, max_len=MAX_LEN_PERSONA[campo], campo=campo)
+        except ValueError as exc:
+            raise UsuarioError(str(exc), 400) from exc
+        if limpios[campo] is None:
+            raise UsuarioError(f'El campo "{campo}" no puede estar vacío.', 400)
+
+    return (limpios['nombre_pila'], limpios['prim_apell'],
+            limpios['seg_apell'], limpios['correo'])
 
 
 def _generar_nombre_usuario(cursor, nombre_pila, prim_apell):
@@ -37,14 +77,15 @@ class GestionUsuariosService:
                 ''',
                 [num_usuario],
             )
-            fila = cursor.fetchone()
-            if fila is None:
-                return None
-            columnas = [col[0] for col in cursor.description]
-            return dict(zip(columnas, fila))
+            filas = dictfetchall(cursor)
+            return filas[0] if filas else None
 
     @staticmethod
     def crear_persona(nombre_pila, prim_apell, seg_apell, correo):
+        nombre_pila, prim_apell, seg_apell, correo = _validar_datos_persona(
+            nombre_pila, prim_apell, seg_apell, correo,
+        )
+
         with connection.cursor() as cursor:
             cursor.execute(
                 '''
@@ -67,13 +108,16 @@ class GestionUsuariosService:
 
             nombre_usuario = _generar_nombre_usuario(cursor, nombre_pila, prim_apell)
 
+            # La contraseña la puso un admin, no el dueño de la cuenta: se
+            # guarda hasheada y se marca para cambio obligatorio en su primer
+            # login.
             cursor.execute(
                 '''
-                INSERT INTO usuario (nombre, "contraseña", persona, estado, rol)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO usuario (nombre, "contraseña", persona, estado, rol, debe_cambiar_contrasena)
+                VALUES (%s, %s, %s, %s, %s, TRUE)
                 RETURNING num;
                 ''',
-                [nombre_usuario, contrasena, num_persona, estado, rol],
+                [nombre_usuario, hashear_contrasena(contrasena), num_persona, estado, rol],
             )
             num_usuario = cursor.fetchone()[0]
 
@@ -82,6 +126,12 @@ class GestionUsuariosService:
     @staticmethod
     def actualizar_usuario(num_usuario, nombre_pila, prim_apell, seg_apell, correo, rol, estado,
                             contrasena=None, contrasena_actual=None):
+        # Solo los datos de PERSONA pasan por aquí; la contraseña sigue su
+        # propio camino (verificación + hasheo) más abajo, sin tocar.
+        nombre_pila, prim_apell, seg_apell, correo = _validar_datos_persona(
+            nombre_pila, prim_apell, seg_apell, correo,
+        )
+
         with connection.cursor() as cursor:
             cursor.execute('SELECT persona, "contraseña" FROM usuario WHERE num = %s', [num_usuario])
             fila = cursor.fetchone()
@@ -90,7 +140,7 @@ class GestionUsuariosService:
             num_persona, contrasena_guardada = fila
 
             if contrasena:
-                if contrasena_actual != contrasena_guardada:
+                if not verificar_contrasena(contrasena_actual, contrasena_guardada):
                     raise UsuarioError('La contraseña actual no es correcta.', 401)
 
             cursor.execute(
@@ -103,9 +153,13 @@ class GestionUsuariosService:
             )
 
             if contrasena:
+                # Igual que en el alta: la contraseña la fijo un admin, asi que
+                # se guarda hasheada y se fuerza el cambio en el siguiente login.
+                contrasena_hash = hashear_contrasena(contrasena)
                 cursor.execute(
-                    'UPDATE usuario SET rol = %s, estado = %s, "contraseña" = %s WHERE num = %s',
-                    [rol, estado, contrasena, num_usuario],
+                    'UPDATE usuario SET rol = %s, estado = %s, "contraseña" = %s, '
+                    'debe_cambiar_contrasena = TRUE WHERE num = %s',
+                    [rol, estado, contrasena_hash, num_usuario],
                 )
             else:
                 cursor.execute(

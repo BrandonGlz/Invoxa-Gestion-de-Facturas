@@ -1,3 +1,12 @@
+import { descargarArchivo } from "../../../Js/Descargas.js";
+import { mostrarToast } from "../../../Js/Alertas.js";
+import { escaparHtml } from "../../../Js/Escapar.js";
+import { mensajeErrorSeguro } from "../../../Js/Errores.js";
+import { formatearFechaHora } from "../../../Js/Fechas.js";
+// El backend notifica la generación y la descarga de reportes; sin este refresco
+// el badge de la campana esperaría hasta 45 s (el sondeo del header).
+import { refrescarNotificaciones } from "../../header/Methods/header.js";
+
 const URL_API_KPIS = "http://localhost:8000/api/kpis/reportes/";
 const URL_API_REPORTES = "http://localhost:8000/api/reportes/";
 const URL_API_PROVEEDORES = "http://localhost:8000/api/proveedores/";
@@ -29,18 +38,40 @@ function obtenerSesion() {
     }
 }
 
+// Ruta de login, la misma que usa Js/Main.js cuando no hay sesión activa.
+const RUTA_LOGIN = "/Invoxa/FrontEnd/Components/login/login.html";
+
+// Roles que pueden tocar la programación de reportes de nivel sistema.
+const ROLES_CONFIG_SISTEMA = ['ADM', 'GDA'];
+
 async function peticionJson(url, opciones) {
-    const respuesta = await fetch(url, opciones);
+    // credentials:'include' manda la cookie de sesión del backend; sin ella
+    // todas las llamadas responderían 401.
+    const respuesta = await fetch(url, { ...opciones, credentials: 'include' });
+
+    // 401: la sesión del servidor caducó (o nunca existió). No hay nada que
+    // mostrar, se limpia el rastro local y se vuelve al login.
+    if (respuesta.status === 401) {
+        sessionStorage.removeItem('invoxa_session');
+        window.location.replace(RUTA_LOGIN);
+        throw new Error("Tu sesión expiró.");
+    }
+
     const tipoContenido = respuesta.headers.get("content-type") || "";
 
     if (!tipoContenido.includes("application/json")) {
-        throw new Error(`El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`);
+        throw new Error(mensajeErrorSeguro(
+            respuesta.status,
+            `El servidor respondió con estado ${respuesta.status} y no devolvió JSON.`
+        ));
     }
 
     const resultado = await respuesta.json();
 
     if (!respuesta.ok) {
-        throw new Error(resultado.error || "Ocurrió un error inesperado en el servidor.");
+        // mensajeErrorSeguro deja pasar los mensajes de negocio (400/403/404) y
+        // reemplaza los de 5xx, que pueden traer una traza del backend.
+        throw new Error(mensajeErrorSeguro(respuesta.status, resultado.error));
     }
 
     return resultado;
@@ -61,7 +92,7 @@ async function cargarKpis() {
     let info = null;
 
     try {
-        const respuesta = await fetch(URL_API_KPIS);
+        const respuesta = await fetch(URL_API_KPIS, { credentials: 'include' });
         if (!respuesta.ok) throw new Error("La API de KPIs respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
@@ -77,7 +108,7 @@ async function cargarReportes() {
     let lista = [];
 
     try {
-        const respuesta = await fetch(URL_API_REPORTES);
+        const respuesta = await fetch(URL_API_REPORTES, { credentials: 'include' });
         if (!respuesta.ok) throw new Error("La API de reportes respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
@@ -91,7 +122,7 @@ async function cargarReportes() {
 
 async function cargarProveedores() {
     try {
-        const respuesta = await fetch(URL_API_PROVEEDORES);
+        const respuesta = await fetch(URL_API_PROVEEDORES, { credentials: 'include' });
         if (!respuesta.ok) throw new Error("La API de proveedores respondió con error: " + respuesta.status);
 
         const datos = await respuesta.json();
@@ -135,11 +166,11 @@ function pintarTabla(lista) {
         const fila = document.createElement("tr");
 
         fila.innerHTML = `
-            <td>${obtenerNombre(reporte)}</td>
-            <td>${obtenerProveedores(reporte)}</td>
-            <td>${formatearFecha(obtenerFecha(reporte))}</td>
+            <td>${escaparHtml(obtenerNombre(reporte))}</td>
+            <td>${escaparHtml(obtenerProveedores(reporte))}</td>
+            <td>${formatearFechaHora(obtenerFecha(reporte))}</td>
             <td>${formatearMoneda(obtenerMontoTotal(reporte))}</td>
-            <td>${obtenerFacturas(reporte)}</td>
+            <td>${escaparHtml(obtenerFacturas(reporte))}</td>
             <td>
                 <div class="invoxa-acciones-celda">
                     ${crearBotonDescargar(obtenerNumero(reporte))}
@@ -204,7 +235,7 @@ function pintarChecklistProveedores(prefijo) {
 
         const etiqueta = document.createElement("label");
         etiqueta.className = "invoxa-reportes-proveedor-check";
-        etiqueta.innerHTML = `<input type="checkbox" value="${numero}" checked> ${nombre}`;
+        etiqueta.innerHTML = `<input type="checkbox" value="${escaparHtml(numero)}" checked> ${escaparHtml(nombre)}`;
         contenedor.appendChild(etiqueta);
     });
 }
@@ -367,7 +398,7 @@ function validarRangoMensual(prefijo) {
 async function obtenerProgramacionActiva(prefijo) {
     if (prefijo === "config") {
         try {
-            const respuesta = await fetch(URL_API_PROGRAMAR_SISTEMA);
+            const respuesta = await fetch(URL_API_PROGRAMAR_SISTEMA, { credentials: 'include' });
             if (!respuesta.ok) return null;
             return await respuesta.json();
         } catch (error) {
@@ -380,7 +411,7 @@ async function obtenerProgramacionActiva(prefijo) {
     if (!sesion || !sesion.num) return null;
 
     try {
-        const respuesta = await fetch(`${URL_API_PROGRAMAR_PERSONAL}?num_usuario=${sesion.num}`);
+        const respuesta = await fetch(`${URL_API_PROGRAMAR_PERSONAL}?num_usuario=${sesion.num}`, { credentials: 'include' });
         if (!respuesta.ok) return null;
         return await respuesta.json();
     } catch (error) {
@@ -400,17 +431,17 @@ function formatearResumenProgramacion(programacion) {
         .filter(Boolean);
 
     const itemsProveedores = nombresProveedores.length > 0
-        ? nombresProveedores.map(nombre => `<li>${nombre}</li>`).join("")
+        ? nombresProveedores.map(nombre => `<li>${escaparHtml(nombre)}</li>`).join("")
         : `<li>${(programacion.proveedores || []).length} proveedor(es)</li>`;
 
     return `
         <div class="invoxa-reportes-resumen-fila">
-            <span class="invoxa-reportes-resumen-etiqueta">Frecuencia: <strong class="invoxa-reportes-resumen-inline">${nombreFrecuencia}</strong></span>
-            <span class="invoxa-reportes-resumen-valor">${descripcionFrecuencia}</span>
+            <span class="invoxa-reportes-resumen-etiqueta">Frecuencia: <strong class="invoxa-reportes-resumen-inline">${escaparHtml(nombreFrecuencia)}</strong></span>
+            <span class="invoxa-reportes-resumen-valor">${escaparHtml(descripcionFrecuencia)}</span>
         </div>
         <div class="invoxa-reportes-resumen-fila">
             <span class="invoxa-reportes-resumen-etiqueta">Hora de generación</span>
-            <span class="invoxa-reportes-resumen-valor">${formatearHora12(programacion.hora)}</span>
+            <span class="invoxa-reportes-resumen-valor">${escaparHtml(formatearHora12(programacion.hora))}</span>
         </div>
         <div class="invoxa-reportes-resumen-fila">
             <span class="invoxa-reportes-resumen-etiqueta">Proveedores incluidos</span>
@@ -495,6 +526,14 @@ function configurarModalGeneracion(prefijo) {
     let programacionActual = null;
 
     const botonAbrir = document.getElementById(prefijo === "config" ? "btnConfig" : "btnGenerar");
+
+    // El engrane configura la programación de nivel sistema (aplica a todos),
+    // así que solo lo ven administración y gerencia de datos. El botón
+    // "+ Generar" es de nivel personal y queda disponible para cualquier rol.
+    if (prefijo === "config" && botonAbrir) {
+        botonAbrir.hidden = !ROLES_CONFIG_SISTEMA.includes(obtenerSesion()?.rol_codigo);
+    }
+
     const cerrar = () => overlay.classList.remove("invoxa-modal-abierto");
 
     botonAbrir?.addEventListener("click", async () => {
@@ -537,19 +576,19 @@ function configurarModalGeneracion(prefijo) {
 
 async function confirmarGeneracion(prefijo, { chkDiariaSemanal, chkMensual, selectFrecuencia, selectDia, cerrar }) {
     if (!chkDiariaSemanal.checked && !chkMensual.checked) {
-        alert("Selecciona un tipo de generación (Diaria o semanal / Mensual).");
+        mostrarToast("Selecciona un tipo de generación (Diaria o semanal / Mensual).", "error");
         return;
     }
 
     const proveedores = obtenerProveedoresSeleccionados(prefijo).map(Number);
     if (proveedores.length === 0) {
-        alert("Selecciona al menos un proveedor.");
+        mostrarToast("Selecciona al menos un proveedor.", "error");
         return;
     }
 
     const sesion = obtenerSesion();
     if (!sesion || !sesion.num) {
-        alert("No se pudo identificar tu sesión. Vuelve a iniciar sesión e intenta de nuevo.");
+        mostrarToast("No se pudo identificar tu sesión. Vuelve a iniciar sesión e intenta de nuevo.", "error");
         return;
     }
 
@@ -563,7 +602,7 @@ async function confirmarGeneracion(prefijo, { chkDiariaSemanal, chkMensual, sele
 async function generarReporteMensual(prefijo, proveedores, sesion, cerrar) {
     const error = validarRangoMensual(prefijo);
     if (error) {
-        alert(error);
+        mostrarToast(error, "error");
         return;
     }
 
@@ -586,13 +625,14 @@ async function generarReporteMensual(prefijo, proveedores, sesion, cerrar) {
             body: JSON.stringify(payload),
         });
 
-        alert(resultado.mensaje || "Reporte generado correctamente.");
+        mostrarToast(resultado.mensaje || "Reporte generado correctamente.", "exito");
         cerrar();
         cargarKpis();
         cargarReportes();
+        refrescarNotificaciones();
     } catch (error) {
         console.error("Error al generar el reporte:", error);
-        alert("No se pudo generar el reporte: " + error.message);
+        mostrarToast("No se pudo generar el reporte: " + error.message, "error");
     }
 }
 
@@ -600,7 +640,7 @@ async function programarReporteRecurrente(prefijo, proveedores, sesion, selectFr
     const frecuencia = selectFrecuencia.value === "semanal" ? "semanal" : "diario";
 
     if (frecuencia === "semanal" && !selectDia.value) {
-        alert("Selecciona el día de ejecución.");
+        mostrarToast("Selecciona el día de ejecución.", "error");
         return;
     }
 
@@ -621,20 +661,15 @@ async function programarReporteRecurrente(prefijo, proveedores, sesion, selectFr
             body: JSON.stringify(payload),
         });
 
-        alert(resultado.mensaje || "Programación guardada correctamente.");
+        mostrarToast(resultado.mensaje || "Programación guardada correctamente.", "exito");
         cerrar();
     } catch (error) {
         console.error("Error al guardar la programación:", error);
-        alert("No se pudo guardar la programación: " + error.message);
+        mostrarToast("No se pudo guardar la programación: " + error.message, "error");
     }
 }
 
 // Formato
-
-function formatearFecha(fecha) {
-    if (!fecha) return "";
-    return String(fecha).split("T")[0];
-}
 
 function formatearMoneda(valor) {
     return "$" + Number(valor || 0).toLocaleString("es-MX", {
@@ -659,30 +694,10 @@ function configurarEventos() {
     });
 }
 
+// Igual que en facturas.js: descargarArchivo() no distingue éxito de error, así
+// que el refresco va incondicional (una descarga fallida solo cuesta una
+// consulta de más, no había notificación nueva que traer).
 async function descargarReporte(numReporte) {
-    try {
-        const respuesta = await fetch(URL_API_DESCARGAR(numReporte));
-
-        if (respuesta.status === 404) {
-            const datos = await respuesta.json();
-            alert(datos.error || "Este reporte no tiene archivo disponible.");
-            return;
-        }
-
-        if (!respuesta.ok) {
-            alert("No se pudo descargar el reporte. Error: " + respuesta.status);
-            return;
-        }
-
-        const blob = await respuesta.blob();
-        const url = URL.createObjectURL(blob);
-        const enlace = document.createElement("a");
-        enlace.href = url;
-        enlace.download = `reporte_${numReporte}.xlsx`;
-        enlace.click();
-        URL.revokeObjectURL(url);
-    } catch (error) {
-        console.error("Error al descargar el reporte:", error);
-        alert("No se pudo descargar el reporte: " + error.message);
-    }
+    await descargarArchivo(URL_API_DESCARGAR(numReporte), `reporte_${numReporte}.xlsx`, "Este reporte no tiene archivo disponible.");
+    refrescarNotificaciones();
 }

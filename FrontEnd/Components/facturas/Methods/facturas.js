@@ -1,10 +1,18 @@
 import { mostrarToast, mostrarConfirmacion } from "../../../Js/Alertas.js";
+import { descargarArchivo } from "../../../Js/Descargas.js";
+import { escaparHtml } from "../../../Js/Escapar.js";
+import { formatearFechaTabla } from "../../../Js/Fechas.js";
+import { mensajeErrorSeguro } from "../../../Js/Errores.js";
+// El backend notifica autorizaciones, pagos y descargas; sin este refresco el
+// badge de la campana esperaría hasta 45 s (el sondeo del header) para enterarse.
+import { refrescarNotificaciones } from "../../header/Methods/header.js";
 
 // Rutas base
 const RUTA_ICONOS = "/Invoxa/FrontEnd/Api/content/facturas/";
 const URL_API = "http://localhost:8000/api/facturas/";
 const URL_API_INSERT = "http://localhost:8000/api/facturas/insert/";
 const URL_API_UPDATE = "http://localhost:8000/api/facturas/autorizar/";
+const URL_API_RECHAZAR = "http://localhost:8000/api/facturas/rechazar/";
 const URL_API_PROVEEDORES = "http://localhost:8000/api/proveedores/";
 const URL_API_CARGAR_XML = URL_API + "cargar-xml/";
 const URL_API_CONCEPTO = URL_API + "conceptos/";
@@ -17,6 +25,20 @@ const URL_API_DESCARGAR_COMPROBANTE = (num) => `http://localhost:8000/api/factur
 const URL_API_XML_PENDIENTES = URL_API + "xml-pendientes/";
 const URL_API_DESCARGAR_XML_PENDIENTE = (num) => `${URL_API_XML_PENDIENTES}${num}/descargar/`;
 const URL_API_DESCARTAR_XML_PENDIENTE = (num) => `${URL_API_XML_PENDIENTES}${num}/descartar/`;
+
+// Ruta de login, la misma que usa Js/Main.js cuando no hay sesión activa.
+const RUTA_LOGIN = "/Invoxa/FrontEnd/Components/login/login.html";
+
+// Roles que pueden disparar cada acción sobre una factura. Solo controlan qué
+// se pinta: la validación de verdad la hace el backend en cada endpoint.
+const ROLES_AUTORIZAR = ['ADM', 'GGL', 'GDA'];
+const ROLES_PAGAR = ['ADM', 'CPP'];
+const ROLES_RECHAZAR = ['ADM', 'GGL'];
+const ROLES_CARGAR_FACTURA = ['ADM', 'GGL', 'GDA'];
+
+// Facturas que trae cada página de la API. El backend pagina por offset y el
+// buscador/los filtros siguen trabajando en el cliente, sobre lo descargado.
+const TAMANO_PAGINA = 50;
 
 // Íconos usados en los botones de acción de cada fila.
 // Agrupados en un solo objeto para no repetir RUTA_ICONOS una y otra vez.
@@ -43,9 +65,18 @@ const BADGE_POR_ESTADO = {
 let facturasCompletas = [];
 let proveedoresCompletos = [];
 
+// Paginación: última página traída, si el servidor dice que quedan más, y una
+// bandera para no disparar dos peticiones encimadas con doble clic.
+let paginaFacturas = 0;
+let hayMasFacturas = false;
+let cargandoFacturas = false;
+
 // Contexto del asistente de "subir comprobante de pago": qué factura lo
 // disparó, de qué proveedor es, y el archivo ya seleccionado en el paso 1.
-let comprobanteContexto = { facturaOrigen: null, proveedor: null, archivo: null };
+// diferenciaEstado: 'sin_diferencia' | 'pendiente' | 'confirmada' | 'rechazada'.
+// diferenciaValor guarda el restante que se le confirmó al usuario, para volver a
+// preguntar si sigue editando el monto.
+let comprobanteContexto = { facturaOrigen: null, proveedor: null, archivo: null, diferenciaValor: null, diferenciaEstado: 'sin_diferencia' };
 
 // Factura actualmente mostrada en el modal "Ver factura" (para el botón de
 // descarga del comprobante, que no trae su propio ícono de fila).
@@ -81,51 +112,116 @@ export function init() {
     cargarFacturas();
     cargarProveedores();
     cargarXmlPendientes();
+
+    // Si se navegó aquí desde el sub-item "Pendientes de revisión" del
+    // sidemenu, abre esa vista directo (ver sidemenu.js).
+    if (sessionStorage.getItem("invoxa_facturas_vista_inicial") === "pendientes") {
+        sessionStorage.removeItem("invoxa_facturas_vista_inicial");
+        toggleVistaPendientesXml();
+    }
 }
 
 // Llamadas a la API
 async function peticionJson(url, opciones) {
-    const respuesta = await fetch(url, opciones);
+    // credentials:'include' manda la cookie de sesión del backend; sin ella
+    // todas las llamadas responderían 401.
+    const respuesta = await fetch(url, { ...opciones, credentials: 'include' });
+
+    // 401: la sesión del servidor caducó (o nunca existió). No hay nada que
+    // mostrar, se limpia el rastro local y se vuelve al login.
+    if (respuesta.status === 401) {
+        sessionStorage.removeItem('invoxa_session');
+        window.location.replace(RUTA_LOGIN);
+        throw new Error("Tu sesión expiró.");
+    }
+
     const tipoContenido = respuesta.headers.get("content-type") || "";
 
     if (!tipoContenido.includes("application/json")) {
-        throw new Error(
+        throw new Error(mensajeErrorSeguro(
+            respuesta.status,
             `El servidor respondió con estado ${respuesta.status} y no devolvió JSON. ` +
             `Verifica que la ruta ${url} exista en tus urls.py.`
-        );
+        ));
     }
 
     const resultado = await respuesta.json();
 
     if (!respuesta.ok) {
-        throw new Error(resultado.error || "Ocurrió un error inesperado en el servidor.");
+        // mensajeErrorSeguro deja pasar los mensajes de negocio (400/403/404) y
+        // reemplaza los de 5xx, que pueden traer una traza del backend.
+        throw new Error(mensajeErrorSeguro(respuesta.status, resultado.error));
     }
 
     return resultado;
 }
 
-async function cargarFacturas() {
+// Trae una página de facturas. Con `reiniciar` (el caso normal: primera carga o
+// recarga tras autorizar/pagar/registrar) descarta lo que había y pide la
+// página 1; sin él, concatena la siguiente página a lo que ya está en memoria.
+async function cargarFacturas({ reiniciar = true } = {}) {
+    if (cargandoFacturas) return;
+    cargandoFacturas = true;
+
+    if (reiniciar) {
+        facturasCompletas = [];
+        paginaFacturas = 0;
+        hayMasFacturas = false;
+    }
+
+    const pagina = paginaFacturas + 1;
+
     try {
-        const respuesta = await fetch(URL_API);
+        const respuesta = await fetch(
+            `${URL_API}?pagina=${pagina}&tamano_pagina=${TAMANO_PAGINA}`,
+            { credentials: 'include' },
+        );
 
         if (!respuesta.ok) {
             throw new Error("La API respondió con error: " + respuesta.status);
         }
 
         const datos = await respuesta.json();
-        console.log("Respuesta real de la API:", datos); // quítalo cuando ya confirmes los nombres de campo
-        facturasCompletas = Array.isArray(datos) ? datos : [];
+        const resultados = Array.isArray(datos?.resultados) ? datos.resultados : [];
+
+        facturasCompletas = facturasCompletas.concat(resultados);
+        paginaFacturas = pagina;
+        hayMasFacturas = Boolean(datos?.hay_mas);
     } catch (error) {
         console.error("Error al cargar facturas:", error);
-        facturasCompletas = [];
+        hayMasFacturas = false;
+    } finally {
+        cargandoFacturas = false;
     }
 
-    pintarTabla(facturasCompletas);
+    // Se repinta con aplicarFiltros y no con pintarTabla directo para que, al
+    // traer una página nueva, sigan respetándose la búsqueda y los filtros que
+    // el usuario ya tenga puestos.
+    aplicarFiltros();
+    actualizarBotonCargarMas();
+}
+
+function actualizarBotonCargarMas() {
+    const boton = document.getElementById("btnCargarMasFacturas");
+    if (!boton) return;
+
+    boton.hidden = !hayMasFacturas;
+    boton.disabled = cargandoFacturas;
+    boton.textContent = cargandoFacturas ? "Cargando…" : "Cargar más facturas";
+}
+
+async function cargarMasFacturas() {
+    const boton = document.getElementById("btnCargarMasFacturas");
+    if (boton) {
+        boton.disabled = true;
+        boton.textContent = "Cargando…";
+    }
+    await cargarFacturas({ reiniciar: false });
 }
 
 async function cargarProveedores() {
     try {
-        const respuesta = await fetch(URL_API_PROVEEDORES);
+        const respuesta = await fetch(URL_API_PROVEEDORES, { credentials: 'include' });
 
         if (!respuesta.ok) {
             throw new Error("La API de proveedores respondió con error: " + respuesta.status);
@@ -146,7 +242,7 @@ async function enviarNuevaFactura() {
     const numProveedor = parseInt(document.getElementById("fProveedor").value);
 
     if (!numProveedor) {
-        alert("Selecciona un proveedor.");
+        mostrarToast("Selecciona un proveedor.", "error");
         return;
     }
 
@@ -213,7 +309,7 @@ async function enviarNuevaFactura() {
         cargarFacturas(); // recarga la tabla con la nueva factura
     } catch (error) {
         console.error("Error al crear factura:", error);
-        alert("No se pudo crear la factura: " + error.message);
+        mostrarToast("No se pudo crear la factura: " + error.message, "error");
     }
 }
 
@@ -227,49 +323,50 @@ async function autorizarFactura(numFactura) {
 
         console.log("Factura autorizada:", resultado);
         cargarFacturas(); // recarga la tabla para que se vea el nuevo estado y los botones correctos
+        refrescarNotificaciones();
     } catch (error) {
         console.error("Error al autorizar factura:", error);
-        alert("No se pudo autorizar la factura: " + error.message);
+        mostrarToast("No se pudo autorizar la factura: " + error.message, "error");
     }
 }
 
-// Descarga el archivo que devuelve `url` como blob y dispara el guardado
-// con `nombreArchivo`. `mensajeSinArchivo` se muestra si el backend
-// responde 404 (el archivo no existe todavía).
-async function descargarArchivo(url, nombreArchivo, mensajeSinArchivo) {
+// A diferencia de autorizar, rechazar sí pide confirmación: es la única acción
+// del listado que deja la factura en un estado del que no se regresa.
+async function rechazarFactura(numFactura) {
+    const confirmado = await mostrarConfirmacion(
+        "Esta acción no se puede deshacer. ¿Rechazar esta factura?",
+        { titulo: "Rechazar factura" }
+    );
+    if (!confirmado) return;
+
     try {
-        const respuesta = await fetch(url);
+        const resultado = await peticionJson(URL_API_RECHAZAR, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ num: numFactura, num_usuario: obtenerSesion()?.num ?? null }),
+        });
 
-        if (respuesta.status === 404) {
-            const datos = await respuesta.json().catch(() => ({}));
-            mostrarToast(datos.error || mensajeSinArchivo, 'error');
-            return;
-        }
-
-        if (!respuesta.ok) {
-            mostrarToast(`No se pudo descargar el archivo. Error: ${respuesta.status}`, 'error');
-            return;
-        }
-
-        const blob = await respuesta.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        const enlace = document.createElement("a");
-        enlace.href = objectUrl;
-        enlace.download = nombreArchivo;
-        enlace.click();
-        URL.revokeObjectURL(objectUrl);
+        console.log("Factura rechazada:", resultado);
+        cargarFacturas(); // recarga la tabla para que se vea el nuevo estado y los botones correctos
+        refrescarNotificaciones();
     } catch (error) {
-        console.error(`Error al descargar ${nombreArchivo}:`, error);
-        mostrarToast(`No se pudo descargar el archivo: ${error.message}`, 'error');
+        console.error("Error al rechazar factura:", error);
+        mostrarToast("No se pudo rechazar la factura: " + error.message, "error");
     }
 }
 
+// El backend deja una notificación de tipo DESCARGA por cada archivo servido.
+// descargarArchivo() no distingue éxito de error (avisa por toast y no devuelve
+// nada), así que el refresco va incondicional: si la descarga falló no había
+// notificación nueva y solo se gasta una consulta de más.
 async function descargarXml(numFactura) {
     await descargarArchivo(URL_API_DESCARGAR_XML(numFactura), `factura_${numFactura}.xml`, "Esta factura no tiene XML disponible.");
+    refrescarNotificaciones();
 }
 
 async function descargarPdf(numFactura) {
     await descargarArchivo(URL_API_DESCARGAR_PDF(numFactura), `factura_${numFactura}.pdf`, "Esta factura no tiene PDF disponible.");
+    refrescarNotificaciones();
 }
 
 // Botón de descargar de la fila: a diferencia del modal "ver factura" (donde
@@ -295,17 +392,9 @@ async function descargarArchivosFactura(numFactura) {
     if (detalle.tiene_pdf) await descargarPdf(numFactura);
 }
 
-// Escapa texto que viene de una fuente no confiable (ej. remitente/asunto de
-// un correo externo) antes de insertarlo en el DOM vía innerHTML.
-function escaparHtml(texto) {
-    const div = document.createElement("div");
-    div.textContent = texto ?? "";
-    return div.innerHTML;
-}
-
 async function cargarXmlPendientes() {
     try {
-        const respuesta = await fetch(URL_API_XML_PENDIENTES);
+        const respuesta = await fetch(URL_API_XML_PENDIENTES, { credentials: 'include' });
 
         if (!respuesta.ok) {
             throw new Error("La API respondió con error: " + respuesta.status);
@@ -334,7 +423,7 @@ function pintarTablaPendientes(lista) {
         cuerpo.innerHTML = `
             <tr>
                 <td colspan="5" style="text-align:center; padding:30px; color:#8a8f9b;">
-                    No hay XML pendientes de revisión.
+                    No hay facturas pendientes de revisión.
                 </td>
             </tr>
         `;
@@ -346,7 +435,7 @@ function pintarTablaPendientes(lista) {
         fila.innerHTML = `
             <td>${escaparHtml(pendiente.remitente)}</td>
             <td>${escaparHtml(pendiente.asunto)}</td>
-            <td>${formatearFecha(pendiente.fecha_recepcion)}</td>
+            <td>${formatearFechaTabla(pendiente.fecha_recepcion)}</td>
             <td>${escaparHtml(pendiente.motivo_error)}</td>
             <td>
                 <div class="invoxa-acciones-celda">
@@ -368,25 +457,31 @@ function pintarTablaPendientes(lista) {
 
 async function descargarXmlPendiente(num) {
     await descargarArchivo(URL_API_DESCARGAR_XML_PENDIENTE(num), `pendiente_${num}.xml`, "No se pudo descargar el XML.");
+    refrescarNotificaciones();
 }
 
 async function descartarXmlPendiente(num) {
     const confirmado = await mostrarConfirmacion(
-        "Esta acción no se puede deshacer. ¿Descartar este XML pendiente de revisión?",
-        { titulo: "Descartar XML pendiente" }
+        "Esta acción no se puede deshacer. ¿Descartar esta factura pendiente de revisión?",
+        { titulo: "Descartar factura pendiente" }
     );
     if (!confirmado) return;
 
     try {
-        const respuesta = await fetch(URL_API_DESCARTAR_XML_PENDIENTE(num), { method: "PATCH" });
+        const respuesta = await fetch(URL_API_DESCARTAR_XML_PENDIENTE(num), { method: "PATCH", credentials: 'include' });
 
         if (!respuesta.ok) {
+            // Esta llamada no pasa por peticionJson, así que filtra el mensaje
+            // del backend aquí mismo.
             const datos = await respuesta.json().catch(() => ({}));
-            mostrarToast(datos.error || "No se pudo descartar el pendiente.", 'error');
+            mostrarToast(
+                mensajeErrorSeguro(respuesta.status, datos.error) || "No se pudo descartar el pendiente.",
+                'error'
+            );
             return;
         }
 
-        mostrarToast("XML pendiente descartado.", 'exito');
+        mostrarToast("Factura pendiente descartada.", 'exito');
         cargarXmlPendientes();
     } catch (error) {
         console.error("Error al descartar XML pendiente:", error);
@@ -462,11 +557,11 @@ function pintarTabla(lista) {
         const fila = document.createElement("tr");
 
         fila.innerHTML = `
-            <td>${obtenerCodigo(factura)}</td>
-            <td>${obtenerNombreProveedor(factura)}</td>
-            <td>${formatearFecha(obtenerFechaEmision(factura))}</td>
+            <td>${escaparHtml(obtenerCodigo(factura))}</td>
+            <td>${escaparHtml(obtenerNombreProveedor(factura))}</td>
+            <td>${formatearFechaTabla(obtenerFechaEmision(factura))}</td>
             <td>$${Number(obtenerTotal(factura)).toFixed(2)}</td>
-            <td>${formatearFecha(obtenerLimitePago(factura))}</td>
+            <td>${formatearFechaTabla(obtenerLimitePago(factura))}</td>
             <td>${obtenerBadgeEstado(obtenerEstado(factura))}</td>
             <td>
                 <div class="invoxa-acciones-celda">
@@ -516,24 +611,43 @@ function obtenerNombreProveedor(factura) {
 
 function obtenerBadgeEstado(descripcionEstado) {
     const clase = BADGE_POR_ESTADO[descripcionEstado] || "";
-    return `<span class="invoxa-badge-estado ${clase}">${descripcionEstado ?? ""}</span>`;
+    return `<span class="invoxa-badge-estado ${clase}">${escaparHtml(descripcionEstado)}</span>`;
 }
 
 function obtenerBotonesAccion(factura) {
     const estado = obtenerEstado(factura);
     const codigo = obtenerCodigo(factura);
+    const rol = obtenerSesion()?.rol_codigo;
     let botonPrincipal = "";
 
-    if (estado === "Recibida") {
+    // La acción principal depende del estado de la factura Y del rol: quien no
+    // puede autorizar o pagar tampoco ve el botón (el backend igual lo rechaza).
+    if (estado === "Recibida" && ROLES_AUTORIZAR.includes(rol)) {
         botonPrincipal = crearBoton(ICONOS.autorizar, "autorizar", codigo, false, "invoxa-btn-primario");
-    } else if (estado === "Autorizada") {
+    } else if (estado === "Autorizada" && ROLES_PAGAR.includes(rol)) {
         botonPrincipal = crearBoton(ICONOS.comprobante, "subir-comprobante", codigo, false, "invoxa-btn-primario");
     }
+
+    // Rechazar solo se ofrece durante la revisión inicial ("Recibida"): una vez
+    // autorizada, el flujo normal ya no da marcha atrás desde la UI. El backend
+    // sigue aceptando el rechazo de una "Autorizada" (solo bloquea "Pagada")
+    // a propósito, por si hiciera falta por otra vía. Va con SVG inline (como
+    // el descarte de pendientes) porque crearBoton solo sabe renderizar <img>.
+    const botonRechazar = estado === "Recibida" && ROLES_RECHAZAR.includes(rol)
+        ? `
+            <button class="invoxa-btn-accion invoxa-btn-rechazar" data-accion="rechazar" data-codigo="${codigo}" aria-label="Rechazar">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                </svg>
+            </button>
+        `
+        : "";
 
     const botonVer = crearBoton(ICONOS.ver, "ver", codigo, false, "invoxa-btn-secundario");
     const botonDescargar = crearBoton(ICONOS.descargar, "descargar", codigo, false, "invoxa-btn-secundario");
 
-    return botonPrincipal + botonVer + botonDescargar;
+    return botonPrincipal + botonRechazar + botonVer + botonDescargar;
 }
 
 function crearBoton(rutaIcono, accion, codigoFactura, deshabilitado = false, claseVariante = "") {
@@ -545,11 +659,6 @@ function crearBoton(rutaIcono, accion, codigoFactura, deshabilitado = false, cla
             <img src="${rutaIcono}" alt="${accion}">
         </button>
     `;
-}
-
-function formatearFecha(fecha) {
-    if (!fecha) return "";
-    return String(fecha).split("T")[0];
 }
 
 // Eventos
@@ -565,6 +674,7 @@ function obtenerElemento(id) {
 function configurarEventos() {
     obtenerElemento("inputBusqueda")?.addEventListener("input", aplicarFiltros);
     obtenerElemento("selectEstados")?.addEventListener("change", aplicarFiltros);
+    obtenerElemento("btnCargarMasFacturas")?.addEventListener("click", cargarMasFacturas);
 
     obtenerElemento("facturasBody")?.addEventListener("click", (e) => {
         const boton = e.target.closest(".invoxa-btn-accion");
@@ -575,6 +685,8 @@ function configurarEventos() {
 
         if (accion === "autorizar") {
             autorizarFactura(codigo);
+        } else if (accion === "rechazar") {
+            rechazarFactura(codigo);
         } else if (accion === "descargar") {
             descargarArchivosFactura(codigo);
         } else if (accion === "ver") {
@@ -586,15 +698,19 @@ function configurarEventos() {
         }
     });
 
-    obtenerElemento("btnAgregar")?.addEventListener("click", abrirModalCargarFactura);
+    // Cargar factura (XML o manual) no aplica para cuentas por pagar.
+    const btnAgregar = obtenerElemento("btnAgregar");
+    if (btnAgregar) {
+        btnAgregar.hidden = !ROLES_CARGAR_FACTURA.includes(obtenerSesion()?.rol_codigo);
+        btnAgregar.addEventListener("click", abrirModalCargarFactura);
+    }
+
     // El botón vive dentro del modal de cargar archivo: cierra ese modal antes
     // de abrir el del formulario manual para no dejar dos overlays abiertos.
     obtenerElemento("btnAgregarForm")?.addEventListener("click", () => {
         cerrarModalCargarFactura();
         abrirModalAgregarForm();
     });
-
-    obtenerElemento("btnTogglePendientesXml")?.addEventListener("click", toggleVistaPendientesXml);
 
     obtenerElemento("pendientesXmlBody")?.addEventListener("click", (e) => {
         const boton = e.target.closest(".invoxa-btn-accion");
@@ -673,7 +789,7 @@ async function abrirModalVerFactura(codigo) {
         detalle = await peticionJson(URL_API_DETALLE(codigo));
     } catch (error) {
         console.error("Error al cargar el detalle de la factura:", error);
-        alert("No se pudo cargar el detalle de la factura: " + error.message);
+        mostrarToast("No se pudo cargar el detalle de la factura: " + error.message, "error");
         return;
     }
 
@@ -683,10 +799,10 @@ async function abrirModalVerFactura(codigo) {
     document.getElementById("detEmisorRfc").textContent = detalle.emisor_rfc ? "RFC: " + detalle.emisor_rfc : "";
     document.getElementById("detEmisorCorreo").textContent = detalle.emisor_correo || "";
 
-    // Receptor: la BD no lo almacena, se muestra vacío.
-    document.getElementById("detReceptorNombre").textContent = "";
-    document.getElementById("detReceptorRfc").textContent = "";
-    document.getElementById("detReceptorCorreo").textContent = "";
+    // Receptor: siempre es Invoxa (datos de CONFIGURACION_SISTEMA).
+    document.getElementById("detReceptorNombre").textContent = detalle.receptor_nombre || "—";
+    document.getElementById("detReceptorRfc").textContent = detalle.receptor_rfc ? "RFC: " + detalle.receptor_rfc : "";
+    document.getElementById("detReceptorCorreo").textContent = detalle.receptor_correo || "";
 
     // Montos reales de la factura (tabla FACTURA).
     document.getElementById("detTotal").textContent = formatearMoneda(detalle.total);
@@ -706,6 +822,17 @@ async function abrirModalVerFactura(codigo) {
     document.getElementById("detArchivoComprobante").style.display = detalle.tiene_comprobante ? "" : "none";
     document.getElementById("detArchivosVacio").hidden =
         detalle.tiene_pdf || detalle.tiene_xml || detalle.tiene_comprobante;
+
+    // Datos del pago: quién cargó el comprobante (nombre de persona, nunca el
+    // usuario de login) y la justificación si el monto no cuadró.
+    const tienePagoInfo = !!detalle.tiene_comprobante && !!detalle.pago_usuario_nombre;
+    document.getElementById("detPagoInfo").classList.toggle("invoxa-oculto", !tienePagoInfo);
+    if (tienePagoInfo) {
+        document.getElementById("detPagoUsuario").textContent = detalle.pago_usuario_nombre;
+        const tieneJustificacion = !!detalle.pago_justificacion;
+        document.getElementById("detPagoJustificacionBloque").classList.toggle("invoxa-oculto", !tieneJustificacion);
+        document.getElementById("detPagoJustificacion").textContent = detalle.pago_justificacion || "";
+    }
 
     facturaVerActual = codigo;
     document.getElementById("modalVerFactura").classList.add("invoxa-modal-abierto");
@@ -804,7 +931,7 @@ async function manejarArchivosSeleccionados(archivos) {
         if (Array.isArray(resultado.advertencias) && resultado.advertencias.length > 0) {
             mensaje += "\n\nAdvertencias:\n- " + resultado.advertencias.join("\n- ");
         }
-        alert(mensaje);
+        mostrarToast(mensaje, "exito");
 
         cerrarModalCargarFactura();
         cargarFacturas(); // refresca la tabla para que aparezca la nueva factura sin recargar
@@ -813,7 +940,7 @@ async function manejarArchivosSeleccionados(archivos) {
         // malformado, RFC receptor incorrecto). 500/red: error inesperado.
         // No se oculta el mensaje: es lo que le dice al usuario por qué se rechazó.
         console.error("Error al cargar factura por XML:", error);
-        alert("No se pudo cargar la factura: " + error.message);
+        mostrarToast("No se pudo cargar la factura: " + error.message, "error");
     } finally {
         // Limpia el input para poder volver a seleccionar el mismo archivo.
         const input = document.getElementById("inputArchivo");
@@ -1029,8 +1156,8 @@ function coincideRangoFecha(factura) {
     if (!fechaDesde && !fechaHasta) return true;
 
     const fechas = [];
-    if (usarEmision) fechas.push(formatearFecha(obtenerFechaEmision(factura)));
-    if (usarLimite) fechas.push(formatearFecha(obtenerLimitePago(factura)));
+    if (usarEmision) fechas.push(formatearFechaTabla(obtenerFechaEmision(factura)));
+    if (usarLimite) fechas.push(formatearFechaTabla(obtenerLimitePago(factura)));
 
     return fechas.some(fecha => dentroDeRango(fecha, fechaDesde, fechaHasta));
 }
@@ -1102,6 +1229,8 @@ function abrirModalComprobante(codigoFactura) {
         facturaOrigen: codigoFactura,
         proveedor: obtenerNombreProveedor(factura),
         archivo: null,
+        diferenciaValor: null,
+        diferenciaEstado: 'sin_diferencia',
     };
 
     document.getElementById("pasoComprobante1").hidden = false;
@@ -1149,11 +1278,15 @@ function configurarModalComprobante() {
         manejarArchivoComprobante(e.dataTransfer.files);
     });
 
-    ["cpFecha", "cpMonto", "cpCuenta"].forEach(id => {
+    ["cpFecha", "cpMonto", "cpCuenta", "cpJustificacion"].forEach(id => {
         document.getElementById(id).addEventListener("input", recalcularResumenComprobante);
     });
 
-    document.getElementById("btnAplicarPago").addEventListener("click", enviarComprobante);
+    // La alerta de diferencia se evalúa hasta que "Monto pagado" pierde el foco,
+    // no en cada tecla (ver recalcularResumenComprobante).
+    document.getElementById("cpMonto").addEventListener("blur", recalcularResumenComprobante);
+
+    document.getElementById("btnAplicarPago").addEventListener("click", manejarClickAplicarPago);
 }
 
 function manejarArchivoComprobante(archivos) {
@@ -1178,6 +1311,12 @@ function abrirPasoDosComprobante() {
     document.getElementById("cpFecha").value = "";
     document.getElementById("cpMonto").value = "";
     document.getElementById("cpCuenta").value = "";
+
+    // El paso 2 se puede reabrir con otro archivo: la justificación arranca limpia.
+    comprobanteContexto.diferenciaValor = null;
+    comprobanteContexto.diferenciaEstado = 'sin_diferencia';
+    document.getElementById("cpBloqueJustificacion").classList.add("invoxa-oculto");
+    document.getElementById("cpJustificacion").value = "";
 
     pintarFacturasComprobante();
 
@@ -1221,7 +1360,7 @@ function pintarFacturasComprobante() {
         const nombre = document.createElement("strong");
         nombre.textContent = codigo;
         const fechaEmision = document.createElement("span");
-        fechaEmision.textContent = `Fecha emisión: ${formatearFecha(obtenerFechaEmision(factura))}`;
+        fechaEmision.textContent = `Fecha emisión: ${formatearFechaTabla(obtenerFechaEmision(factura))}`;
         info.appendChild(nombre);
         info.appendChild(fechaEmision);
 
@@ -1236,8 +1375,11 @@ function pintarFacturasComprobante() {
     });
 }
 
-// Recalcula el resumen de asignación y decide si "Aplicar pago" se habilita:
-// solo cuando el restante da exactamente $0 y hay al menos una factura marcada.
+// Recalcula el resumen de asignación en vivo. El botón "Aplicar pago" se
+// habilita en cuanto los datos básicos están completos (fecha, cuenta,
+// monto, al menos una factura marcada), aunque la diferencia de monto
+// siga sin resolver: es manejarClickAplicarPago() quien decide en el click
+// si envía, vuelve a preguntar, o pide la justificación (ver esa función).
 function recalcularResumenComprobante() {
     const monto = parseFloat(document.getElementById("cpMonto").value) || 0;
     const marcadas = Array.from(document.querySelectorAll(".invoxa-comp-factura-check:checked"));
@@ -1250,9 +1392,87 @@ function recalcularResumenComprobante() {
 
     const fecha = document.getElementById("cpFecha").value;
     const cuenta = document.getElementById("cpCuenta").value;
-    const listo = restante === 0 && marcadas.length > 0 && !!fecha && /^\d{18}$/.test(cuenta) && monto > 0;
+    const bloqueJustificacion = document.getElementById("cpBloqueJustificacion");
+    const datosBase = marcadas.length > 0 && !!fecha && /^\d{18}$/.test(cuenta) && monto > 0;
 
-    document.getElementById("btnAplicarPago").disabled = !listo;
+    if (restante === 0) {
+        comprobanteContexto.diferenciaEstado = 'sin_diferencia';
+        comprobanteContexto.diferenciaValor = null;
+        bloqueJustificacion.classList.add("invoxa-oculto");
+    } else if (monto > 0 && marcadas.length > 0) {
+        const montoEnfocado = document.activeElement === document.getElementById("cpMonto");
+        const yaResuelta = comprobanteContexto.diferenciaEstado === 'confirmada'
+            || comprobanteContexto.diferenciaEstado === 'rechazada';
+
+        // Se pregunta la primera vez que aparece la diferencia, y de nuevo si el
+        // usuario siguió moviendo el monto después de responder — pero solo
+        // cuando "Monto pagado" ya perdió el foco (ver listener de "blur" en
+        // configurarModalComprobante). Si no, "100" dispararía la alerta con
+        // solo teclear "1", antes de terminar de escribir la cantidad.
+        if (!montoEnfocado && (comprobanteContexto.diferenciaEstado === 'sin_diferencia'
+            || (yaResuelta && comprobanteContexto.diferenciaValor !== restante))) {
+            comprobanteContexto.diferenciaValor = restante;
+            comprobanteContexto.diferenciaEstado = 'pendiente';
+            bloqueJustificacion.classList.add("invoxa-oculto");
+            preguntarPorDiferencia(); // sin await: el diálogo se resuelve aparte
+        } else if (comprobanteContexto.diferenciaEstado === 'confirmada'
+            && comprobanteContexto.diferenciaValor === restante) {
+            bloqueJustificacion.classList.remove("invoxa-oculto");
+        } else if (montoEnfocado) {
+            bloqueJustificacion.classList.add("invoxa-oculto");
+        }
+    }
+
+    document.getElementById("btnAplicarPago").disabled = !datosBase;
+}
+
+// Pregunta por una diferencia recién detectada. Usa el confirm propio del
+// proyecto (Alertas.js), igual que descartarXmlPendiente.
+async function preguntarPorDiferencia() {
+    const confirmado = await mostrarConfirmacion(
+        "¿Está seguro del monto ingresado a pagar?",
+        { titulo: "Monto distinto al debido" }
+    );
+    if (comprobanteContexto.diferenciaEstado !== 'pendiente') return; // el usuario ya cambió el monto mientras se mostraba el diálogo
+
+    comprobanteContexto.diferenciaEstado = confirmado ? 'confirmada' : 'rechazada';
+    document.getElementById("cpBloqueJustificacion").classList.toggle("invoxa-oculto", !confirmado);
+    if (confirmado) document.getElementById("cpJustificacion").focus();
+
+    recalcularResumenComprobante();
+}
+
+// Intercepta el click en "Aplicar pago". Con el restante en $0 aplica el
+// pago directo. Si hay una diferencia sin resolver (el usuario canceló la
+// alerta, o nunca llegó a responderla) vuelve a preguntar en vez de no
+// hacer nada — antes el botón se quedaba deshabilitado y un reintento no
+// tenía ningún efecto. Si ya la confirmó pero dejó la justificación vacía,
+// la pide antes de enviar.
+async function manejarClickAplicarPago() {
+    const monto = parseFloat(document.getElementById("cpMonto").value) || 0;
+    const seleccionado = Array.from(document.querySelectorAll(".invoxa-comp-factura-check:checked"))
+        .reduce((suma, chk) => suma + Number(chk.dataset.total), 0);
+    const restante = Math.round((monto - seleccionado) * 100) / 100;
+
+    if (restante !== 0) {
+        const yaConfirmada = comprobanteContexto.diferenciaEstado === 'confirmada'
+            && comprobanteContexto.diferenciaValor === restante;
+
+        if (!yaConfirmada) {
+            comprobanteContexto.diferenciaValor = restante;
+            comprobanteContexto.diferenciaEstado = 'pendiente';
+            preguntarPorDiferencia();
+            return;
+        }
+
+        if (document.getElementById("cpJustificacion").value.trim() === '') {
+            mostrarToast("Agrega la justificación del monto antes de aplicar el pago.", 'error');
+            document.getElementById("cpJustificacion").focus();
+            return;
+        }
+    }
+
+    await enviarComprobante();
 }
 
 async function enviarComprobante() {
@@ -1267,6 +1487,11 @@ async function enviarComprobante() {
     formData.append("facturas", JSON.stringify(marcadas));
     formData.append("num_usuario", obtenerSesion()?.num ?? "");
 
+    // Solo viaja cuando el monto difiere y el usuario ya lo confirmó.
+    if (comprobanteContexto.diferenciaEstado === 'confirmada') {
+        formData.append("justificacion", document.getElementById("cpJustificacion").value.trim());
+    }
+
     try {
         await peticionJson(URL_API_PAGO, {
             method: "PATCH",
@@ -1276,6 +1501,7 @@ async function enviarComprobante() {
         mostrarToast("Pago aplicado correctamente.", 'exito');
         cerrarModalComprobante();
         cargarFacturas(); // refresca la tabla para que se vean los nuevos estados "Pagada"
+        refrescarNotificaciones();
     } catch (error) {
         console.error("Error al aplicar el pago:", error);
         mostrarToast("No se pudo aplicar el pago: " + error.message, 'error');
@@ -1284,4 +1510,5 @@ async function enviarComprobante() {
 
 async function descargarComprobante(numFactura) {
     await descargarArchivo(URL_API_DESCARGAR_COMPROBANTE(numFactura), `comprobante_${numFactura}`, "Esta factura no tiene comprobante disponible.");
+    refrescarNotificaciones();
 }

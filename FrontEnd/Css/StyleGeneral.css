@@ -98,6 +98,23 @@ body {
     cursor: not-allowed;
 }
 
+/* Los display:flex de los botones le ganan por especificidad al [hidden] que
+   trae el navegador, así que un botón que el JS oculta por rol seguiría
+   visible sin esta regla. Mismo motivo que .sidemenu-submenu[hidden]. */
+.invoxa-btn[hidden],
+.invoxa-btn-filtro[hidden] {
+    display: none;
+}
+
+/* Pie de los listados paginados (facturas, proveedores, usuarios, historial):
+   el botón que pide la siguiente página. Se oculta con [hidden] cuando ya no
+   queda nada por traer, apoyándose en la regla de arriba. */
+.invoxa-cargar-mas {
+    display: flex;
+    justify-content: center;
+    padding: 16px 0 4px;
+}
+
 /* Azul primario — acción principal */
 .invoxa-btn-primary {
     background: var(--azul-primario);
@@ -108,14 +125,25 @@ body {
     opacity: 0.88;
 }
 
-/* Gris neutro — cancelar / acción secundaria */
+/* Gris neutro — cancelar / acción secundaria.
+   Lleva borde y texto oscuro para que se lea como botón y no como texto
+   suelto al lado de la acción principal. */
 .invoxa-btn-secondary {
     background: #eef1f8;
-    color: #4a5064;
+    color: #2c3550;
+    border: 1px solid #c8cede;
 }
 
 .invoxa-btn-secondary:hover:not(:disabled) {
-    background: #e2e6f0;
+    background: #dde2ef;
+    border-color: #aab3ca;
+}
+
+.invoxa-btn-secondary:focus-visible {
+    outline: none;
+    background: #dde2ef;
+    border-color: var(--azul-acento);
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.30);
 }
 
 /* Café/beige — agregar (identidad visual Invoxa) */
@@ -238,20 +266,39 @@ body {
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
 }
 
+/* Botón circular: el "×" gris sin fondo pasaba desapercibido y su área de
+   clic era menor a la mínima cómoda. */
 .invoxa-modal-cerrar {
     position: absolute;
     top: 12px;
     right: 16px;
-    background: none;
-    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    background: #f1f3f8;
+    border: 1px solid #dfe3ec;
+    border-radius: 50%;
     font-size: 22px;
     line-height: 1;
-    color: #8a8f9b;
+    color: #4a5064;
     cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .invoxa-modal-cerrar:hover {
+    background: #dfe4f0;
+    border-color: #c3cadb;
     color: var(--azul-primario);
+}
+
+.invoxa-modal-cerrar:focus-visible {
+    outline: none;
+    background: #dfe4f0;
+    border-color: var(--azul-acento);
+    color: var(--azul-primario);
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.30);
 }
 
 /* =====================================================
@@ -456,6 +503,22 @@ body {
     width: 100%;
     font-size: 14px;
     color: #1c2b45;
+}
+
+/* Los toolbars de reportes/proveedores/usuarios comparten estructura
+   (icono o buscador a la izquierda + botón de acción a la derecha) pero
+   sin esta regla su hijo más alto variaba entre 38-42px según cuál
+   elemento tocara en cada módulo, dejando el toolbar de reportes (que usa
+   .invoxa-btn-filtro, 42px fijos) visiblemente más alto que los otros dos
+   (que usan .invoxa-caja-busqueda, sin altura fija). Se igualan los tres
+   a 42px, el mismo valor que ya tenía .invoxa-btn-filtro. */
+.invoxa-reportes-toolbar .invoxa-caja-busqueda,
+.invoxa-reportes-toolbar > .invoxa-btn,
+.invoxa-proveedores-toolbar .invoxa-caja-busqueda,
+.invoxa-proveedores-toolbar > .invoxa-btn,
+.invoxa-usuarios-toolbar .invoxa-caja-busqueda,
+.invoxa-usuarios-toolbar > .invoxa-btn {
+    height: 42px;
 }
 
 /* =====================================================
@@ -732,4 +795,146 @@ body {
     background: #fdeaea;
     border: 1px solid #f3c4c4;
     color: #c0392b;
+}
+
+/* =====================================================
+   AVISOS — toasts y diálogo de confirmación (Alertas.js)
+   ===================================================== */
+
+/* ---- Toasts (Alertas.js: mostrarToast) ---- */
+
+.invoxa-toast-contenedor {
+    position: fixed;
+    top: 96px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 3000;
+    max-width: 360px;
+}
+
+.invoxa-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--color-blanco);
+    border-left: 4px solid #9aa0ad;
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    opacity: 0;
+    transform: translateX(24px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.invoxa-toast.invoxa-toast-visible {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.invoxa-toast-info  { border-left-color: var(--azul-acento); }
+.invoxa-toast-exito { border-left-color: var(--verde-exito); }
+.invoxa-toast-error { border-left-color: var(--rojo-peligro); }
+
+.invoxa-toast-mensaje {
+    flex: 1;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #24283a;
+    /* Respeta los saltos de linea de los mensajes migrados desde alert() */
+    white-space: pre-line;
+}
+
+.invoxa-toast-cerrar {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 18px;
+    line-height: 1;
+    color: #8a8f9b;
+    cursor: pointer;
+}
+
+.invoxa-toast-cerrar:hover {
+    color: var(--azul-primario);
+}
+
+@media (max-width: 480px) {
+    .invoxa-toast-contenedor {
+        left: 16px;
+        right: 16px;
+        max-width: none;
+    }
+}
+
+/* ---- Confirmación (Alertas.js: mostrarConfirmacion) ---- */
+/* .invoxa-modal-overlay / .invoxa-modal-card / .invoxa-form-titulo /
+   .invoxa-form-acciones / .invoxa-btn-secondary / .invoxa-btn-danger ya
+   están estilizados; solo faltan estas dos clases propias del diálogo. */
+
+.invoxa-confirm-card {
+    max-width: 420px;
+}
+
+.invoxa-confirm-mensaje {
+    margin: 12px 0 20px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #4a5064;
+}
+
+/* =====================================================
+   CARGA — overlay global de operaciones asíncronas
+   ===================================================== */
+
+/* ---- Overlay de carga (Cargando.js) ---- */
+
+/* El overlay siempre es flex y ocupa el viewport completo; se oculta con
+   visibility/opacity en vez de alternar `display`, para que nunca pueda
+   colarse en el flujo del documento ni comprimir el layout de la página. */
+.invoxa-cargando-overlay {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(30, 34, 45, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    z-index: 2000; /* por encima de .invoxa-modal-overlay (1000) */
+    transition: opacity 0.15s ease;
+}
+
+.invoxa-cargando-overlay.invoxa-cargando-visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.invoxa-cargando-spinner {
+    width: 44px;
+    height: 44px;
+    border: 4px solid rgba(255, 255, 255, 0.35);
+    border-top-color: var(--color-blanco);
+    border-radius: 50%;
+    animation: invoxa-girar 0.8s linear infinite;
+}
+
+.invoxa-cargando-texto {
+    color: var(--color-blanco);
+    font-weight: 600;
+    font-size: 14px;
+}
+
+@keyframes invoxa-girar {
+    to { transform: rotate(360deg); }
 }

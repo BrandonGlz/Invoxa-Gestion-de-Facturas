@@ -5,11 +5,16 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
+from core.errors import ServiceError
+from core.permisos import RolRequeridoMixin
 from ..services import AutorizarService, RechazarService, PagoService, PagoError
 from historial.services import HistorialMovimientoService
+from notificaciones.services import crear_notificacion
 
 
-class AutorizarFacturaView(APIView):
+class AutorizarFacturaView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GGL', 'GDA']
+
     def patch(self, request):
         num_factura = request.data.get("num")
 
@@ -33,12 +38,22 @@ class AutorizarFacturaView(APIView):
                 num_factura, request.data.get('num_usuario'),
             )
 
+            crear_notificacion(
+                'AUT', 'Factura autorizada',
+                f'La factura {num_factura} fue autorizada.',
+                'facturas', num_factura, roles=['ADM', 'CPP'],
+            )
+
             return Response(resultado, status=status.HTTP_200_OK)
+        except ServiceError as e:
+            return Response({'error': e.mensaje}, status=e.status)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class RechazarFacturaView(APIView):
+class RechazarFacturaView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM', 'GGL']
+
     def patch(self, request):
         num_factura = request.data.get("num")
 
@@ -62,12 +77,20 @@ class RechazarFacturaView(APIView):
                 num_factura, request.data.get('num_usuario'),
             )
 
+            crear_notificacion(
+                'REA', 'Factura rechazada',
+                f'La factura {num_factura} fue rechazada.',
+                'facturas', num_factura, roles=['ADM', 'CPP'],
+            )
+
             return Response(resultado, status=status.HTTP_200_OK)
+        except ServiceError as e:
+            return Response({'error': e.mensaje}, status=e.status)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class PagoFacturaView(APIView):
+class PagoFacturaView(RolRequeridoMixin, APIView):
     """
     Aplica un comprobante de pago a una o varias facturas 'Autorizada' del
     mismo proveedor. PATCH /api/facturas/pago/ (multipart/form-data).
@@ -78,7 +101,8 @@ class PagoFacturaView(APIView):
       monto_pagado - monto total del comprobante
       cuenta       - cuenta bancaria (18 dígitos)
       archivo      - el archivo del comprobante (imagen o PDF)
-      num_usuario  - opcional, para el historial
+      num_usuario  - opcional, para el historial y para guardar quién capturó el comprobante
+      justificacion - opcional; obligatoria solo si el monto no cuadra con las facturas
 
     Códigos:
       200 - pago aplicado, devuelve la lista de facturas actualizadas
@@ -87,6 +111,7 @@ class PagoFacturaView(APIView):
       500 - error inesperado
     """
 
+    roles_permitidos = ['ADM', 'CPP']
     parser_classes = [MultiPartParser, FormParser]
 
     def patch(self, request):
@@ -128,17 +153,28 @@ class PagoFacturaView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # num_usuario llega como texto en el multipart; se normaliza a int/None
+        # una sola vez y se reutiliza también para el historial.
+        num_usuario_raw = datos.get('num_usuario')
+        num_usuario = int(num_usuario_raw) if num_usuario_raw not in (None, '') else None
+        justificacion = datos.get('justificacion')
+
         try:
             resultado = PagoService.registrar_pago(
                 facturas, datos.get('fecha'), monto_pagado, datos.get('cuenta'),
                 archivo.read(), archivo.content_type,
+                num_usuario, justificacion,
             )
 
-            num_usuario = datos.get('num_usuario')
             for factura in resultado:
                 HistorialMovimientoService.registrar_movimiento(
                     'PAG', 'Comprobante de pago cargado al sistema',
                     factura['num'], num_usuario,
+                )
+                crear_notificacion(
+                    'PAG', 'Factura pagada',
+                    f'La factura {factura["num"]} fue pagada.',
+                    'facturas', factura['num'], roles=['ADM', 'GGL', 'GDA'],
                 )
 
             return Response(resultado, status=status.HTTP_200_OK)

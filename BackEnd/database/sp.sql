@@ -19,9 +19,11 @@ CREATE OR REPLACE PROCEDURE sp_insertar_factura(
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_sub_total DECIMAL(10,2);
-    v_iva       DECIMAL(10,2);
-    v_total     DECIMAL(10,2);
+    v_sub_total   DECIMAL(10,2);
+    v_iva         DECIMAL(10,2);
+    v_total       DECIMAL(10,2);
+    v_limite_pago DATE;
+    v_plazo_dias  INT;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM proveedor WHERE num = p_proveedor) THEN
         RAISE EXCEPTION 'El proveedor % no existe', p_proveedor;
@@ -43,12 +45,20 @@ BEGIN
     v_iva       := ROUND(v_sub_total * p_tasa_iva, 2);
     v_total     := v_sub_total + v_iva;
 
+    -- Si no se captura fecha limite de pago, se calcula con el plazo global de
+    -- CONFIGURACION_SISTEMA (30 dias como respaldo si la tabla estuviera vacia).
+    v_limite_pago := p_limite_pago;
+    IF v_limite_pago IS NULL THEN
+        SELECT plazo_pago_dias INTO v_plazo_dias FROM configuracion_sistema ORDER BY num LIMIT 1;
+        v_limite_pago := p_fecha_emision + COALESCE(v_plazo_dias, 30);
+    END IF;
+
     INSERT INTO factura (
         uuid, fecha_emision,
         total, sub_total, iva, limite_pago, estado, proveedor, comprobante
     ) VALUES (
         p_uuid, p_fecha_emision,
-        v_total, v_sub_total, v_iva, p_limite_pago, p_estado, p_proveedor, p_comprobante
+        v_total, v_sub_total, v_iva, v_limite_pago, p_estado, p_proveedor, p_comprobante
     )
     RETURNING num INTO p_num;
 
@@ -75,6 +85,9 @@ CREATE OR REPLACE PROCEDURE sp_insertar_factura_cfdi(
 )
 LANGUAGE plpgsql
 AS $$
+DECLARE
+    v_limite_pago DATE;
+    v_plazo_dias  INT;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM proveedor WHERE num = p_proveedor) THEN
         RAISE EXCEPTION 'El proveedor % no existe', p_proveedor;
@@ -84,12 +97,17 @@ BEGIN
         RAISE EXCEPTION 'El estado de factura % no es válido', p_estado;
     END IF;
 
+    -- El CFDI no trae fecha limite de pago, asi que siempre se calcula con el
+    -- plazo global de CONFIGURACION_SISTEMA (30 dias como respaldo).
+    SELECT plazo_pago_dias INTO v_plazo_dias FROM configuracion_sistema ORDER BY num LIMIT 1;
+    v_limite_pago := p_fecha_emision + COALESCE(v_plazo_dias, 30);
+
     INSERT INTO factura (
         uuid, fecha_emision,
         total, sub_total, iva, limite_pago, estado, proveedor, factura_xml
     ) VALUES (
         p_uuid, p_fecha_emision,
-        p_total, p_sub_total, p_iva, NULL, p_estado, p_proveedor, p_factura_xml
+        p_total, p_sub_total, p_iva, v_limite_pago, p_estado, p_proveedor, p_factura_xml
     )
     RETURNING num INTO p_num;
 
@@ -133,34 +151,71 @@ END;
 $$;
 
 
--- Cambia la contraseña desde "Mi perfil": a diferencia de
--- sp_actualizar_contrasena_perfil... (recuperación por correo, que no valida
--- contraseña previa porque el usuario no la recuerda), aquí sí se exige la
--- contraseña actual como confirmación de identidad. p_actualizado sale FALSE
--- (sin excepción) si la contraseña actual no coincide, para que el service
--- Python lo traduzca a un 401 en vez de un 500.
+-- Cambia la contraseña desde "Mi perfil". Desde el hashing de contraseñas (C5)
+-- este SP ya NO recibe ni compara la contraseña actual: p_contrasena_nueva
+-- llega YA HASHEADA desde Python, y la verificación de la contraseña actual
+-- ocurre antes, en perfil/services/perfil_svc.py (que compara con
+-- core/utils/contrasenas.verificar_contrasena y lanza 401 si no coincide).
+-- Comparar el hash en SQL es imposible: cada hash lleva su propia sal.
+-- p_actualizado sale FALSE (sin excepción) si el usuario no existe, para que
+-- el service Python lo traduzca a un error controlado en vez de un 500.
+-- Al cambiar la contraseña se limpia debe_cambiar_contrasena: el usuario ya
+-- eligió una propia y deja de estar forzado a cambiarla.
+--
+-- OJO al aplicarlo a una BD existente: cambió el número de parámetros, así que
+-- CREATE OR REPLACE no reemplaza la versión vieja, crea una sobrecarga junto a
+-- ella. Hay que eliminar la firma anterior a mano (deja de compararse en SQL):
+--   DROP PROCEDURE IF EXISTS sp_actualizar_contrasena_perfil(INTEGER, VARCHAR, VARCHAR, BOOLEAN);
 CREATE OR REPLACE PROCEDURE sp_actualizar_contrasena_perfil(
     p_num_usuario        INTEGER,
-    p_contrasena_actual  VARCHAR(20),
-    p_contrasena_nueva   VARCHAR(20),
+    p_contrasena_nueva   VARCHAR(255),
     OUT p_actualizado    BOOLEAN
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    p_actualizado := FALSE;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM usuario
-        WHERE num = p_num_usuario AND "contraseña" = p_contrasena_actual
-    ) THEN
-        RETURN;
-    END IF;
-
     UPDATE usuario
-    SET "contraseña" = p_contrasena_nueva
+    SET "contraseña" = p_contrasena_nueva,
+        debe_cambiar_contrasena = FALSE
     WHERE num = p_num_usuario;
 
-    p_actualizado := TRUE;
+    p_actualizado := FOUND;
+END;
+$$;
+
+
+-- Actualiza los parametros globales de CONFIGURACION_SISTEMA (renglon unico,
+-- por eso el UPDATE no lleva WHERE). Es un update parcial: los campos que
+-- llegan NULL conservan su valor gracias al COALESCE.
+--
+-- dia_corte y max_antiguedad_dias son la excepcion: en ellos NULL es un estado
+-- valido ("automatico" / "sin limite"), no un "no tocar", asi que un COALESCE
+-- normal jamas podria devolverlos a NULL una vez que tienen valor. Por eso cada
+-- uno lleva su propio booleano p_actualizar_*: el service decide explicitamente
+-- cuando si se debe escribir el valor recibido, aunque ese valor sea NULL.
+CREATE OR REPLACE PROCEDURE sp_actualizar_configuracion_sistema(
+    p_razon_social          VARCHAR(50) DEFAULT NULL,
+    p_rfc                   CHAR(13)    DEFAULT NULL,
+    p_celular               CHAR(10)    DEFAULT NULL,
+    p_correo                VARCHAR(50) DEFAULT NULL,
+    p_moneda                CHAR(3)     DEFAULT NULL,
+    p_plazo_pago_dias       INT         DEFAULT NULL,
+    p_actualizar_dia_corte  BOOLEAN     DEFAULT FALSE,
+    p_dia_corte             SMALLINT    DEFAULT NULL,
+    p_max_antiguedad_dias   INT         DEFAULT NULL,
+    p_actualizar_max_antiguedad BOOLEAN DEFAULT FALSE
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE configuracion_sistema SET
+        razon_social         = COALESCE(p_razon_social, razon_social),
+        rfc                  = COALESCE(p_rfc, rfc),
+        celular              = COALESCE(p_celular, celular),
+        correo               = COALESCE(p_correo, correo),
+        moneda               = COALESCE(p_moneda, moneda),
+        plazo_pago_dias      = COALESCE(p_plazo_pago_dias, plazo_pago_dias),
+        dia_corte            = CASE WHEN p_actualizar_dia_corte THEN p_dia_corte ELSE dia_corte END,
+        max_antiguedad_dias  = CASE WHEN p_actualizar_max_antiguedad THEN p_max_antiguedad_dias ELSE max_antiguedad_dias END;
 END;
 $$;

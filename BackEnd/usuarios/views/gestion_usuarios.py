@@ -1,11 +1,14 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 
 from ..services import GestionUsuariosService, UsuarioError
 
 
-class PersonaInsertView(APIView):
+class PersonaInsertView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM']
+
     def post(self, request):
         try:
             datos = request.data
@@ -24,7 +27,9 @@ class PersonaInsertView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class UsuarioInsertView(APIView):
+class UsuarioInsertView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM']
+
     def post(self, request):
         try:
             datos = request.data
@@ -54,7 +59,9 @@ class UsuarioInsertView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class UsuarioUpdateView(APIView):
+class UsuarioUpdateView(RolRequeridoMixin, APIView):
+    roles_permitidos = ['ADM']
+
     def get(self, request, num):
         try:
             usuario = GestionUsuariosService.obtener_usuario(num)

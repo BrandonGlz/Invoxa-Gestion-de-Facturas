@@ -1,10 +1,11 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from core.permisos import RolRequeridoMixin
 from ..services import ReportesService
 
 
-class ReportesListView(APIView):
+class ReportesListView(RolRequeridoMixin, APIView):
     def get(self, request):
         try:
             resultado = ReportesService.get_reportes()

@@ -1,13 +1,18 @@
+import logging
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
+from core.permisos import RolRequeridoMixin
 
 from ..services import registrar_factura_xml, CargaXmlError
 from historial.services import HistorialMovimientoService
 
+logger = logging.getLogger(__name__)
 
-class CargaFacturaXmlView(APIView):
+
+class CargaFacturaXmlView(RolRequeridoMixin, APIView):
     """
     Carga manual de una factura a partir de un CFDI (XML).
     POST /facturas/cargar-xml/  (multipart/form-data)
@@ -22,6 +27,7 @@ class CargaFacturaXmlView(APIView):
       500 - error inesperado
     """
 
+    roles_permitidos = ['ADM', 'GGL', 'GDA']
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -52,8 +58,9 @@ class CargaFacturaXmlView(APIView):
             return Response(resultado, status=status.HTTP_201_CREATED)
         except CargaXmlError as e:
             return Response({'error': e.mensaje}, status=e.status)
-        except Exception as e:
+        except Exception:
+            logger.exception('[facturas.carga_xml] Error inesperado procesando carga manual de XML.')
             return Response(
-                {'error': f'Error inesperado al procesar el XML: {e}'},
+                {'error': 'No se pudo procesar el archivo por un error interno. Contacta a soporte si se repite.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
