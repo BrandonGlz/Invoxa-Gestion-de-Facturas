@@ -4,7 +4,7 @@ from datetime import date, datetime
 from django.db import connection
 from openpyxl import Workbook
 
-from core.errors import ServiceError
+from core.errores import ServiceError
 from core.utils.db import dictfetchall
 from notificaciones.services import crear_notificacion
 

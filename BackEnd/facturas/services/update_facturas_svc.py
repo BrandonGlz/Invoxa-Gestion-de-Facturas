@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.db import connection
 
-from core.errors import ServiceError
+from core.errores import ServiceError
 from core.utils.db import dictfetchall
 from core.utils.validacion import limpiar_texto
 
@@ -70,6 +70,41 @@ class PagoError(ServiceError):
 # miles de caracteres no acabe en la BD.
 MAX_LEN_JUSTIFICACION = 1000
 
+# Firmas (magic bytes) de los tipos de archivo aceptados como comprobante de
+# pago. Se valida el CONTENIDO real del archivo, no el content_type que manda el
+# navegador (que es trivial de falsificar): así un ejecutable renombrado a .pdf
+# o etiquetado como application/pdf se rechaza. La lista blanca cubre PDF y los
+# formatos de imagen que el formulario del frontend admite con "image/*": JPEG,
+# PNG, WEBP, GIF, TIFF y BMP. Cualquier otra cosa (ejecutable, texto, etc.) se
+# rechaza.
+#
+# Cada entrada es (condiciones, tipo). "condiciones" es una tupla de pares
+# (offset, firma): el archivo coincide si TODOS sus pares hacen match en su
+# posición. La mayoría son un solo par en el offset 0; WEBP necesita dos porque
+# su firma NO es contigua ("RIFF" en 0-3, luego 4 bytes de tamaño, y "WEBP" en
+# 8-11), y este formato lo soporta sin casos especiales.
+FIRMAS_COMPROBANTE = (
+    (((0, b'%PDF-'),), 'application/pdf'),
+    (((0, b'\xff\xd8\xff'),), 'image/jpeg'),
+    (((0, b'\x89PNG\r\n\x1a\n'),), 'image/png'),
+    (((0, b'RIFF'), (8, b'WEBP')), 'image/webp'),
+    (((0, b'GIF87a'),), 'image/gif'),
+    (((0, b'GIF89a'),), 'image/gif'),
+    (((0, b'II*\x00'),), 'image/tiff'),   # TIFF little endian
+    (((0, b'MM\x00*'),), 'image/tiff'),   # TIFF big endian
+    (((0, b'BM'),), 'image/bmp'),
+)
+
+
+def _tipo_por_firma(archivo_bytes):
+    """Devuelve el tipo MIME si el archivo coincide con una firma de la lista
+    blanca, o None si no es de ninguno de los tipos aceptados. Una firma coincide
+    cuando todos sus pares (offset, bytes) hacen match en su posición."""
+    for condiciones, tipo in FIRMAS_COMPROBANTE:
+        if all(archivo_bytes[offset:offset + len(firma)] == firma for offset, firma in condiciones):
+            return tipo
+    return None
+
 
 class PagoService:
 
@@ -93,6 +128,14 @@ class PagoService:
         # que después no se puede descargar; se rechaza antes de tocar la BD.
         if not archivo_bytes:
             raise PagoError('El comprobante de pago no puede estar vacío.', 400)
+
+        # Se valida el tipo REAL del archivo por su firma, no por el content_type
+        # que manda el navegador (falsificable). Solo se acepta PDF, JPEG o PNG.
+        if _tipo_por_firma(archivo_bytes) is None:
+            raise PagoError(
+                'El comprobante debe ser un archivo PDF o una imagen '
+                '(JPEG, PNG, WEBP, GIF, TIFF o BMP) válida.', 400,
+            )
 
         with connection.cursor() as cursor:
             cursor.execute(

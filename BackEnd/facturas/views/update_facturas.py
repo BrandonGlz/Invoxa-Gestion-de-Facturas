@@ -1,3 +1,4 @@
+import logging
 import json
 from decimal import Decimal, InvalidOperation
 
@@ -5,11 +6,19 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
-from core.errors import ServiceError
+from core.errores import ServiceError
 from core.permisos import RolRequeridoMixin
+from core.errores import respuesta_error_interno
 from ..services import AutorizarService, RechazarService, PagoService, PagoError
 from historial.services import HistorialMovimientoService
 from notificaciones.services import crear_notificacion
+
+logger = logging.getLogger(__name__)
+
+# Tope de bytes para el archivo del comprobante de pago. Es forma del request
+# (se valida en la view), no regla de negocio. 10 MB cubre un PDF o una foto del
+# comprobante con holgura.
+MAX_BYTES_COMPROBANTE = 10 * 1024 * 1024  # 10 MB
 
 
 class AutorizarFacturaView(RolRequeridoMixin, APIView):
@@ -33,9 +42,12 @@ class AutorizarFacturaView(RolRequeridoMixin, APIView):
                     status=status.HTTP_404_NOT_FOUND
                 )
 
+            # H3: el usuario que audita el movimiento sale SIEMPRE de la sesión,
+            # nunca del cuerpo, para que nadie registre una acción a nombre de
+            # otro. Se ignora cualquier num_usuario que traiga el body.
             HistorialMovimientoService.registrar_movimiento(
                 'AUT', 'Factura autorizada para realizar pago',
-                num_factura, request.data.get('num_usuario'),
+                num_factura, request.session.get('num'),
             )
 
             crear_notificacion(
@@ -47,8 +59,8 @@ class AutorizarFacturaView(RolRequeridoMixin, APIView):
             return Response(resultado, status=status.HTTP_200_OK)
         except ServiceError as e:
             return Response({'error': e.mensaje}, status=e.status)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.update_facturas] error interno no controlado')
 
 
 class RechazarFacturaView(RolRequeridoMixin, APIView):
@@ -72,9 +84,12 @@ class RechazarFacturaView(RolRequeridoMixin, APIView):
                     status=status.HTTP_404_NOT_FOUND
                 )
 
+            # H3: el usuario que audita el movimiento sale SIEMPRE de la sesión,
+            # nunca del cuerpo, para que nadie registre una acción a nombre de
+            # otro. Se ignora cualquier num_usuario que traiga el body.
             HistorialMovimientoService.registrar_movimiento(
                 'REA', 'Factura rechazada',
-                num_factura, request.data.get('num_usuario'),
+                num_factura, request.session.get('num'),
             )
 
             crear_notificacion(
@@ -86,8 +101,8 @@ class RechazarFacturaView(RolRequeridoMixin, APIView):
             return Response(resultado, status=status.HTTP_200_OK)
         except ServiceError as e:
             return Response({'error': e.mensaje}, status=e.status)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.update_facturas] error interno no controlado')
 
 
 class PagoFacturaView(RolRequeridoMixin, APIView):
@@ -106,7 +121,9 @@ class PagoFacturaView(RolRequeridoMixin, APIView):
 
     Códigos:
       200 - pago aplicado, devuelve la lista de facturas actualizadas
-      400 - faltan campos / archivo / facturas inválidas / validación de negocio
+      400 - faltan campos / archivo / facturas inválidas / archivo excede el
+            tamaño máximo (10 MB) / tipo de archivo no permitido / validación
+            de negocio
       404 - alguna factura no existe
       500 - error inesperado
     """
@@ -128,6 +145,14 @@ class PagoFacturaView(RolRequeridoMixin, APIView):
         if archivo is None:
             return Response(
                 {'error': 'Falta el archivo del comprobante.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Se valida el tamaño ANTES de leer el archivo a memoria: un envío enorme
+        # se rechaza sin cargar todos sus bytes en el proceso.
+        if archivo.size > MAX_BYTES_COMPROBANTE:
+            return Response(
+                {'error': 'El archivo excede el tamaño máximo permitido (10 MB).'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -153,10 +178,12 @@ class PagoFacturaView(RolRequeridoMixin, APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # num_usuario llega como texto en el multipart; se normaliza a int/None
-        # una sola vez y se reutiliza también para el historial.
-        num_usuario_raw = datos.get('num_usuario')
-        num_usuario = int(num_usuario_raw) if num_usuario_raw not in (None, '') else None
+        # H3: el usuario que captura el comprobante (comp_pago.num_usuario) y el
+        # que audita el movimiento salen SIEMPRE de la sesión, nunca del cuerpo,
+        # para que nadie registre un pago a nombre de otro. Se ignora cualquier
+        # num_usuario que traiga el body. Ya viene como int de la sesión, así que
+        # no hace falta convertir de texto.
+        num_usuario = request.session.get('num')
         justificacion = datos.get('justificacion')
 
         try:
@@ -180,5 +207,5 @@ class PagoFacturaView(RolRequeridoMixin, APIView):
             return Response(resultado, status=status.HTTP_200_OK)
         except PagoError as e:
             return Response({'error': e.mensaje}, status=e.status)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.update_facturas] error interno no controlado')

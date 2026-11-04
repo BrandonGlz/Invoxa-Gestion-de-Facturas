@@ -2,7 +2,7 @@ import unicodedata
 
 from django.db import connection
 
-from core.errors import ServiceError
+from core.errores import ServiceError
 from core.utils.db import dictfetchall
 from core.utils.contrasenas import hashear_contrasena, verificar_contrasena
 from core.utils.validacion import limpiar_texto

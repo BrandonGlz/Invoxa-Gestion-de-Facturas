@@ -1,0 +1,237 @@
+/* Portado de OldFrontEnd/Components/reportes/Styles/reportes.css sin cambios
+   de comportamiento. Card, botones, tabla y tarjetas KPI vienen de
+   estilos/global.css. */
+
+/* ---- Toolbar (config + generar) ---- */
+.invoxa-reportes-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+}
+
+.invoxa-btn-agregar img {
+    width: 14px;
+    height: 14px;
+}
+
+/* ---- Card de contenido: KPIs + tabla apiladas ---- */
+.invoxa-reportes-contenido {
+    height: calc(100vh - 220px);
+    min-height: 420px;
+    padding: 25px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.invoxa-reportes-kpis {
+    flex-shrink: 0;
+}
+
+.invoxa-reportes-tabla-silueta {
+    flex: 1;
+    min-height: 0;
+}
+
+/* ---- Modales de generación (config = sistema, generar = personal) ---- */
+.invoxa-reportes-modal-subtitulo {
+    margin: -12px 0 20px;
+    font-size: 13px;
+    color: #8a8f9b;
+    text-align: center;
+}
+
+.invoxa-reportes-modal .invoxa-campo,
+.invoxa-reportes-modal .invoxa-form-grid {
+    margin-bottom: 16px;
+}
+
+.invoxa-reportes-resumen {
+    background: #f7f8fb;
+    border: 1px solid #e6e9ef;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.invoxa-reportes-resumen-detalle {
+    margin-bottom: 12px;
+}
+
+.invoxa-reportes-resumen-fila {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 0;
+    border-bottom: 1px solid #e6e9ef;
+}
+
+.invoxa-reportes-resumen-fila:last-child {
+    border-bottom: none;
+}
+
+.invoxa-reportes-resumen-etiqueta {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #8a8f9b;
+}
+
+.invoxa-reportes-resumen-inline {
+    font-size: 14px;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--azul-secundario);
+}
+
+.invoxa-reportes-resumen-valor {
+    font-size: 14px;
+    color: var(--azul-secundario);
+}
+
+.invoxa-reportes-resumen-lista {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 14px;
+    color: var(--azul-secundario);
+}
+
+.invoxa-reportes-resumen-lista li {
+    padding: 2px 0;
+}
+
+/* Par día/mes del rango mensual (sin año, ver utilidadesReportes.js) */
+.invoxa-reportes-fecha-corta {
+    display: flex;
+    gap: 8px;
+}
+
+.invoxa-reportes-fecha-corta select {
+    flex: 1;
+    min-width: 0;
+}
+
+.invoxa-reportes-hora {
+    display: flex;
+    gap: 6px;
+}
+
+.invoxa-reportes-hora select {
+    flex: 1;
+    min-width: 0;
+}
+
+.invoxa-reportes-hora select:last-child {
+    flex: 0 0 68px;
+}
+
+/* ---- Checklist de proveedores ---- */
+.invoxa-reportes-proveedores-campo {
+    margin-bottom: 4px;
+}
+
+.invoxa-reportes-proveedores-box {
+    border: 1px solid #d7dbe4;
+    border-radius: 10px;
+    padding: 12px 14px;
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.invoxa-reportes-proveedor-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--azul-secundario);
+    padding: 5px 0;
+    cursor: pointer;
+}
+
+.invoxa-reportes-proveedor-check input {
+    accent-color: var(--azul-primario);
+    cursor: pointer;
+}
+
+.invoxa-reportes-proveedor-check--master {
+    font-weight: 700;
+    border-bottom: 1px solid #eceef3;
+    margin-bottom: 4px;
+    padding-bottom: 8px;
+}
+
+.invoxa-reportes-proveedores-lista {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 640px) {
+    .invoxa-reportes-tabla-silueta {
+        overflow-x: auto;
+    }
+
+    .invoxa-reportes-tabla-silueta .invoxa-tabla {
+        min-width: 640px;
+    }
+}
+
+/* ---- Modal de vista previa de reporte ---- */
+/* Más ancho que el modal base (560px): la tabla puede traer muchas columnas
+   (una por campo de VW_Reportes_Detalle_Facturas). 1200px fijo a pedido del
+   usuario; sigue siendo responsivo porque hereda `width: 100%` de
+   .invoxa-modal-card, así que en pantallas angostas encoge igual que antes. */
+.invoxa-reportes-vista-previa-card {
+    max-width: 1200px;
+}
+
+.invoxa-reportes-vista-previa-tabla-wrap {
+    max-height: 60vh;
+    overflow: auto;
+    border: 1px solid #e6e9ef;
+    border-radius: 10px;
+    margin-bottom: 16px;
+}
+
+.invoxa-reportes-vista-previa-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.invoxa-reportes-vista-previa-tabla th,
+.invoxa-reportes-vista-previa-tabla td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid #eceef3;
+}
+
+.invoxa-reportes-vista-previa-tabla thead th {
+    position: sticky;
+    top: 0;
+    background: #f7f8fb;
+    color: #2c3550;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+}
+
+.invoxa-reportes-vista-previa-tabla thead th:hover {
+    background: #eef1f8;
+}
+
+/* Flecha de dirección de orden, en <span> aparte para no tocar el texto del
+   encabezado al repintar (ver ModalVistaPrevia.jsx). */
+.invoxa-reportes-vista-previa-tabla thead th .invoxa-reportes-vp-flecha {
+    display: inline-block;
+    margin-left: 4px;
+    font-size: 11px;
+    color: #6b7280;
+}

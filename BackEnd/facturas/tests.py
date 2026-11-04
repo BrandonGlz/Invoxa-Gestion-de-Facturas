@@ -70,7 +70,7 @@ class PagoServiceTests(TestCase):
     def test_aplica_pago_a_una_sola_factura(self):
         resultado = PagoService.registrar_pago(
             [self.factura_1.num], '2026-02-01', Decimal('100.00'), '123456789012345678',
-            b'contenido', 'application/pdf',
+            b'%PDF-1.4 contenido', 'application/pdf',
         )
 
         self.assertEqual(len(resultado), 1)
@@ -85,7 +85,7 @@ class PagoServiceTests(TestCase):
     def test_aplica_un_comprobante_a_varias_facturas_del_mismo_proveedor(self):
         resultado = PagoService.registrar_pago(
             [self.factura_1.num, self.factura_2.num], '2026-02-01', Decimal('150.00'),
-            '123456789012345678', b'contenido', 'application/pdf',
+            '123456789012345678', b'%PDF-1.4 contenido', 'application/pdf',
         )
 
         self.assertEqual({fila['num'] for fila in resultado}, {self.factura_1.num, self.factura_2.num})
@@ -96,7 +96,7 @@ class PagoServiceTests(TestCase):
         with self.assertRaises(PagoError) as ctx:
             PagoService.registrar_pago(
                 [self.factura_1.num, self.factura_2.num], '2026-02-01', Decimal('999.00'),
-                '123456789012345678', b'contenido', 'application/pdf',
+                '123456789012345678', b'%PDF-1.4 contenido', 'application/pdf',
             )
         self.assertEqual(ctx.exception.status, 400)
 
@@ -104,7 +104,7 @@ class PagoServiceTests(TestCase):
         with self.assertRaises(PagoError) as ctx:
             PagoService.registrar_pago(
                 [self.factura_1.num, self.factura_otro_proveedor.num], '2026-02-01', Decimal('120.00'),
-                '123456789012345678', b'contenido', 'application/pdf',
+                '123456789012345678', b'%PDF-1.4 contenido', 'application/pdf',
             )
         self.assertEqual(ctx.exception.status, 400)
 
@@ -112,7 +112,7 @@ class PagoServiceTests(TestCase):
         with self.assertRaises(PagoError) as ctx:
             PagoService.registrar_pago(
                 [self.factura_no_autorizada.num], '2026-02-01', Decimal('30.00'),
-                '123456789012345678', b'contenido', 'application/pdf',
+                '123456789012345678', b'%PDF-1.4 contenido', 'application/pdf',
             )
         self.assertEqual(ctx.exception.status, 400)
 
@@ -120,7 +120,7 @@ class PagoServiceTests(TestCase):
         with self.assertRaises(PagoError) as ctx:
             PagoService.registrar_pago(
                 [999999], '2026-02-01', Decimal('100.00'),
-                '123456789012345678', b'contenido', 'application/pdf',
+                '123456789012345678', b'%PDF-1.4 contenido', 'application/pdf',
             )
         self.assertEqual(ctx.exception.status, 404)
 
@@ -128,7 +128,7 @@ class PagoServiceTests(TestCase):
         with self.assertRaises(PagoError) as ctx:
             PagoService.registrar_pago(
                 [], '2026-02-01', Decimal('100.00'),
-                '123456789012345678', b'contenido', 'application/pdf',
+                '123456789012345678', b'%PDF-1.4 contenido', 'application/pdf',
             )
         self.assertEqual(ctx.exception.status, 400)
         self.assertEqual(ctx.exception.mensaje, 'Debes seleccionar al menos una factura.')

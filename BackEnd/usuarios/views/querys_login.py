@@ -1,32 +1,45 @@
+import logging
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.core.cache import cache
 from django.core.mail import send_mail
+from core.errores import respuesta_error_interno
 from ..services import LoginService
 import random
 
+logger = logging.getLogger(__name__)
+
 class LoginView(APIView):
+    # Límite de peticiones más estricto para el endpoint de acceso (H6):
+    # usa el scope 'acceso' (30/min por IP) contra fuerza bruta automatizada.
+    # Complementa al bloqueo por intentos fallidos por usuario (M4).
+    throttle_scope = 'acceso'
+
     def post(self, request):
         try:
-            nombre = request.data.get('nombre')
-            contrasena = request.data.get('contraseña')
+            # Contrato de login unificado con el resto de la API: usuario/contrasena
+            # (antes nombre/contraseña, con ñ). La columna de la BD sigue siendo
+            # "contraseña" (create.sql); lo que cambió es el nombre del campo JSON.
+            usuario = request.data.get('usuario')
+            contrasena = request.data.get('contrasena')
 
-            if not nombre or not contrasena:
+            if not usuario or not contrasena:
                 return Response({'error': 'Credenciales incompletas'}, status=status.HTTP_400_BAD_REQUEST)
 
             # Bloqueo por intentos (M4). Se resuelve el usuario antes de validar
             # credenciales porque el contador vive por num de usuario. Si el
-            # nombre no existe no hay a quién bloquear y el flujo sigue igual
-            # que siempre (responde [] con 200).
-            num_usuario_lookup = LoginService.resolver_num_por_nombre(nombre)
+            # usuario no existe no hay a quién bloquear y el flujo sigue igual
+            # que siempre (responde 401 con credenciales inválidas).
+            num_usuario_lookup = LoginService.resolver_num_por_nombre(usuario)
             if num_usuario_lookup is not None and LoginService.esta_bloqueado(num_usuario_lookup):
                 return Response(
                     {'error': 'Demasiados intentos fallidos. Intenta de nuevo en unos minutos.'},
                     status=status.HTTP_429_TOO_MANY_REQUESTS,
                 )
 
-            resultado = LoginService.validar_credenciales(nombre, contrasena)
+            resultado = LoginService.validar_credenciales(usuario, contrasena)
             if resultado:
                 if num_usuario_lookup is not None:
                     LoginService.resetear_intentos(num_usuario_lookup)
@@ -37,12 +50,21 @@ class LoginView(APIView):
                 request.session['num'] = resultado[0]['num']
                 request.session['rol_codigo'] = resultado[0]['rol_codigo']
                 request.session['usuario'] = resultado[0]['usuario']
-            elif num_usuario_lookup is not None:
-                LoginService.registrar_intento_fallido(num_usuario_lookup)
-            return Response(resultado, status=status.HTTP_200_OK)
+                return Response(resultado, status=status.HTTP_200_OK)
 
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            if num_usuario_lookup is not None:
+                LoginService.registrar_intento_fallido(num_usuario_lookup)
+
+            # Credenciales inválidas o usuario inactivo: 401 explícito (antes
+            # respondía 200 con lista vacía, antipatrón REST). El frontend
+            # muestra el mismo mensaje de siempre, sin cambios visuales.
+            return Response(
+                {'error': 'Credenciales inválidas o usuario inactivo.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        except Exception:
+            return respuesta_error_interno(logger, '[usuarios.querys_login] error interno en login')
 
 class LogoutView(APIView):
     """
@@ -56,6 +78,10 @@ class LogoutView(APIView):
         return Response({'mensaje': 'Sesión cerrada.'}, status=status.HTTP_200_OK)
 
 class RecuperarContraView(APIView):
+    # Endpoint de acceso público: mismo scope 'acceso' (30/min por IP) para
+    # frenar disparo masivo de correos de recuperación (H6).
+    throttle_scope = 'acceso'
+
     def post(self, request):
         try:
             correo = request.data.get('correo')
@@ -82,12 +108,12 @@ class RecuperarContraView(APIView):
                         fail_silently=False,
                     )
                     return Response(resultado, status=status.HTTP_200_OK)
-                except Exception as mail_error:
-                    print(mail_error)
+                except Exception:
+                    # H4: el detalle real del fallo SMTP solo al log del servidor.
+                    logger.exception('[usuarios.querys_login] fallo al enviar el correo de recuperación')
                     return Response({'error': 'Fallo al enviar el correo'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             else:
                 return Response(resultado, status=status.HTTP_200_OK)
                 
-        except Exception as e:
-            print(e)
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[usuarios.querys_login] error interno en recuperación de contraseña')

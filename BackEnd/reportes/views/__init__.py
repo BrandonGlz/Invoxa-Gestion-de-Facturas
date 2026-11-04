@@ -2,4 +2,5 @@ from .kpis_reportes import KpiReportesView
 from .list_reportes import ReportesListView
 from .generar_reporte import GenerarReporteSistemaView, GenerarReportePersonalView
 from .descargar_reporte import DescargaReporteView
+from .vista_previa_reporte import VistaPreviaReporteView
 from .programar_reporte import ProgramarReporteSistemaView, ProgramarReportePersonalView

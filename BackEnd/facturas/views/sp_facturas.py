@@ -1,12 +1,15 @@
+import logging
 from decimal import Decimal, InvalidOperation
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from core.permisos import RolRequeridoMixin
+from core.errores import respuesta_error_interno
 from ..services import SpFacturasService
 from historial.services import HistorialMovimientoService
 
+logger = logging.getLogger(__name__)
 
 CAMPOS_REQUERIDOS = [
     "fecha_emision",
@@ -16,6 +19,7 @@ CAMPOS_REQUERIDOS = [
     "limite_pago",
     "proveedor",
 ]
+
 
 class SpFacturasView(RolRequeridoMixin, APIView):
     roles_permitidos = ['ADM', 'GGL', 'GDA']
@@ -32,13 +36,17 @@ class SpFacturasView(RolRequeridoMixin, APIView):
 
         try:
             resultado = SpFacturasService.crear_factura(datos)
+            # H3: el usuario que audita el movimiento se toma SIEMPRE de la
+            # sesión, nunca del cuerpo, para que nadie registre una acción a
+            # nombre de otro. Se ignora cualquier num_usuario que traiga el body.
+            num_usuario = request.session.get('num')
             HistorialMovimientoService.registrar_movimiento(
                 'REC', 'Factura registrada manualmente en el sistema',
-                resultado['num'], datos.get('num_usuario'),
+                resultado['num'], num_usuario,
             )
             return Response(resultado, status=status.HTTP_201_CREATED)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.sp_facturas] error interno no controlado')
 
 
 class ConceptoView(RolRequeridoMixin, APIView):
@@ -64,8 +72,8 @@ class ConceptoView(RolRequeridoMixin, APIView):
                 {'num': num_generado, 'mensaje': f'Concepto {num_generado} insertado correctamente'},
                 status=status.HTTP_201_CREATED,
             )
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.sp_facturas] error interno no controlado')
 
 
 class FacturaConceptoView(RolRequeridoMixin, APIView):
@@ -112,5 +120,5 @@ class FacturaConceptoView(RolRequeridoMixin, APIView):
                 {'num': num_generado, 'mensaje': f'Concepto asociado a la factura correctamente'},
                 status=status.HTTP_201_CREATED,
             )
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.sp_facturas] error interno no controlado')

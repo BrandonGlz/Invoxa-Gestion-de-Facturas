@@ -10,6 +10,9 @@ dist/
 
 build/
 
+# Informe de seguridad — se decide no versionarlo (documento interno sensible)
+Informe-Seguridad-Invoxa-*.pdf
+
 .vscode/
 
 .worktrees/
@@ -18,3 +21,8 @@ __pycache__/
 *.pyc
 
 .superpowers/
+# Graphify — grafo de conocimiento (se regenera con el hook post-commit)
+graphify-out/
+
+# Entornos virtuales locales
+BackEnd/venv_invoxa/

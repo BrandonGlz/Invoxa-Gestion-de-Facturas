@@ -3,3 +3,6 @@ from .kpis_proveedores import KpiProveedoresView
 from .detalle_proveedores import ProveedoresDetalleListView
 from .sucursales import SucursalesView
 from .gestion_proveedores import ProveedorInsertView, ProveedorUpdateView
+from .kpis_sucursales import KpiSucursalesView
+from .detalle_sucursales import SucursalesDetalleListView
+from .gestion_sucursales import SucursalInsertView, SucursalUpdateView

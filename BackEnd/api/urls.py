@@ -37,6 +37,10 @@ from proveedores.views import (
     SucursalesView,
     ProveedorInsertView,
     ProveedorUpdateView,
+    KpiSucursalesView,
+    SucursalesDetalleListView,
+    SucursalInsertView,
+    SucursalUpdateView,
 )
 from perfil.views import PerfilView, ActualizarContrasenaPerfilView
 from reportes.views import (
@@ -45,6 +49,7 @@ from reportes.views import (
     GenerarReporteSistemaView,
     GenerarReportePersonalView,
     DescargaReporteView,
+    VistaPreviaReporteView,
     ProgramarReporteSistemaView,
     ProgramarReportePersonalView,
 )
@@ -78,6 +83,7 @@ urlpatterns = [
     path('kpis/proveedores/', KpiProveedoresView.as_view(), name='kpi-proveedores'),
     path('kpis/usuarios/', KpiUsuariosView.as_view(), name='kpi-usuarios'),
     path('kpis/historial/', KpiHistorialView.as_view(), name='kpi-historial'),
+    path('kpis/sucursales/', KpiSucursalesView.as_view(), name='kpi-sucursales'),
 
     path('facturas/', FacturasView.as_view(), name='facturas'),
     path('facturas/<int:num>/', FacturaDetalleView.as_view(), name='factura-detalle'),
@@ -101,6 +107,10 @@ urlpatterns = [
     path('proveedores/<int:num>/', ProveedorUpdateView.as_view(), name='proveedores-update'),
     path('proveedores/sucursales/', SucursalesView.as_view(), name='proveedores-sucursales'),
 
+    path('sucursales/tabla/', SucursalesDetalleListView.as_view(), name='sucursales-tabla'),
+    path('sucursales/insert/', SucursalInsertView.as_view(), name='sucursales-insert'),
+    path('sucursales/<int:num>/', SucursalUpdateView.as_view(), name='sucursales-update'),
+
     path('usuarios/tabla/', UsuariosDetalleListView.as_view(), name='usuarios-tabla'),
     path('usuarios/persona/', PersonaInsertView.as_view(), name='usuarios-persona-insert'),
     path('usuarios/insert/', UsuarioInsertView.as_view(), name='usuarios-insert'),
@@ -110,6 +120,7 @@ urlpatterns = [
     path('reportes/generar-sistema/', GenerarReporteSistemaView.as_view(), name='reportes-generar-sistema'),
     path('reportes/generar-personal/', GenerarReportePersonalView.as_view(), name='reportes-generar-personal'),
     path('reportes/<int:num>/descargar/', DescargaReporteView.as_view(), name='reportes-descargar'),
+    path('reportes/<int:num>/vista-previa/', VistaPreviaReporteView.as_view(), name='reportes-vista-previa'),
     path('reportes/programar-sistema/', ProgramarReporteSistemaView.as_view(), name='reportes-programar-sistema'),
     path('reportes/programar-personal/', ProgramarReportePersonalView.as_view(), name='reportes-programar-personal'),
 

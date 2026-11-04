@@ -3,3 +3,6 @@ from .kpis_proveedores_svc import ProveedoresKpiService
 from .detalle_proveedores_svc import ProveedoresDetalleService
 from .sucursales_svc import SucursalesService
 from .gestion_proveedores_svc import GestionProveedoresService, ProveedorError
+from .kpis_sucursales_svc import SucursalesKpiService
+from .detalle_sucursales_svc import SucursalesDetalleService
+from .gestion_sucursales_svc import GestionSucursalesService, SucursalError

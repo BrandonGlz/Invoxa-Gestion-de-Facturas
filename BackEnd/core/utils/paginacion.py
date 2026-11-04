@@ -62,7 +62,8 @@ def leer_parametros_paginacion(request):
     return pagina, tamano_pagina
 
 
-def consultar_pagina(cursor, vista, columna_orden, pagina, tamano_pagina):
+def consultar_pagina(cursor, vista, columna_orden, pagina, tamano_pagina,
+                     condiciones=None, parametros=None):
     """
     Trae una página de una vista de Postgres y devuelve el sobre estándar que
     consumen los componentes del frontend:
@@ -71,21 +72,38 @@ def consultar_pagina(cursor, vista, columna_orden, pagina, tamano_pagina):
          'tamano_pagina': t, 'hay_mas': bool}
 
     `vista` y `columna_orden` se interpolan en el SQL, así que SIEMPRE deben ser
-    constantes del propio service — nunca valores que vengan del request. El
+    constantes del propio service — nunca valores que vengan del request.
+    `columna_orden` acepta una sola columna ('num') o una expresión
+    multi-columna ('prioridad, factura'); se pega tal cual al ORDER BY. El
     ORDER BY explícito es necesario aunque la vista ya traiga el suyo: Postgres
     no garantiza conservar el orden interno de una vista al envolverla, y sin
     orden estable el OFFSET repetiría o se saltaría renglones entre páginas.
+
+    `condiciones` es una lista de fragmentos SQL con placeholders %s (p. ej.
+    ['estado_codigo = %s']) que se unen con AND en una cláusula WHERE, y
+    `parametros` son sus binds. Al igual que `vista` y `columna_orden`, esos
+    fragmentos SIEMPRE los construye el propio service con constantes conocidas
+    — NUNCA vienen del request; solo los valores en `parametros` proceden del
+    request y viajan parametrizados. Sus binds van ANTES de
+    [tamano_pagina, desplazamiento]. Con `condiciones=None` el SQL generado es
+    idéntico al que había antes de agregar el filtro (retrocompatible).
     """
     desplazamiento = (pagina - 1) * tamano_pagina
+
+    clausula_where = ''
+    binds = list(parametros) if parametros else []
+    if condiciones:
+        clausula_where = 'WHERE ' + ' AND '.join(condiciones)
 
     cursor.execute(
         f'''
         SELECT *, COUNT(*) OVER() AS {_COLUMNA_TOTAL}
         FROM "{vista}"
+        {clausula_where}
         ORDER BY {columna_orden}
         LIMIT %s OFFSET %s;
         ''',
-        [tamano_pagina, desplazamiento],
+        binds + [tamano_pagina, desplazamiento],
     )
     filas = dictfetchall(cursor)
 

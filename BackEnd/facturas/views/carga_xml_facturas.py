@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 from core.permisos import RolRequeridoMixin
 
-from ..services import registrar_factura_xml, CargaXmlError
+from ..services import registrar_factura_xml, CargaXmlError, MAX_BYTES_XML
 from historial.services import HistorialMovimientoService
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,9 @@ class CargaFacturaXmlView(RolRequeridoMixin, APIView):
 
     Códigos:
       201 - factura creada
-      400 - no se recibió archivo / no es XML / XML inválido /
-            sin conceptos / proveedor no registrado / RFC receptor incorrecto
+      400 - no se recibió archivo / no es XML / excede el tamaño máximo /
+            XML inválido / sin conceptos / proveedor no registrado /
+            RFC receptor incorrecto
       500 - error inesperado
     """
 
@@ -47,13 +48,24 @@ class CargaFacturaXmlView(RolRequeridoMixin, APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Se valida el tamaño ANTES de leer el archivo a memoria: así un envío
+        # enorme se rechaza sin cargar todos sus bytes en el proceso.
+        if archivo.size > MAX_BYTES_XML:
+            return Response(
+                {'error': 'El archivo excede el tamaño máximo permitido (5 MB).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         xml_bytes = archivo.read()
 
         try:
             resultado = registrar_factura_xml(xml_bytes)
+            # H3: el usuario que audita el movimiento sale SIEMPRE de la sesión,
+            # nunca del cuerpo, para que nadie registre una acción a nombre de
+            # otro. Se ignora cualquier num_usuario que traiga el body.
             HistorialMovimientoService.registrar_movimiento(
                 'REC', 'Factura registrada mediante carga de XML',
-                resultado['num'], request.data.get('num_usuario'),
+                resultado['num'], request.session.get('num'),
             )
             return Response(resultado, status=status.HTTP_201_CREATED)
         except CargaXmlError as e:

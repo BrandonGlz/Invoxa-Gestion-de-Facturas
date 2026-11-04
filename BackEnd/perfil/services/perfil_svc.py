@@ -1,6 +1,6 @@
 from django.db import connection
 
-from core.errors import ServiceError
+from core.errores import ServiceError
 from core.utils.contrasenas import verificar_contrasena, hashear_contrasena
 
 

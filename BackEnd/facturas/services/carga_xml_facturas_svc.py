@@ -2,11 +2,19 @@
 Carga manual de facturas a partir de un CFDI 4.0 (XML).
 
 Diseñado agnóstico al origen: la lógica trabaja sobre los *bytes* del XML, no
-sobre un request HTTP, para que una futura ingesta por IMAP reuse el mismo
-servicio (ver database/notas_pendientes_xml.md).
+sobre un request HTTP, para que la ingesta automática por correo (IMAP, ver
+ingesta_correo_svc.py) reutilice el mismo servicio sin duplicar su lógica de
+parseo/validación/inserción.
 
-En esta fase NO hay deduplicación por UUID ni columnas uuid/folio/serie: solo se
-extrae lo que mapea a las columnas existentes de FACTURA.
+Gaps de CFDI diferidos a propósito (decisiones de producto, no bugs
+pendientes de arreglar):
+- Sin deduplicación por UUID: `factura_uuid` se genera localmente
+  (uuid.uuid4()) en vez de usar el UUID del Timbre Fiscal Digital del XML.
+- `serie`/`folio` se leen del XML pero son solo informativos: no hay columnas
+  en FACTURA para persistirlos en esta fase.
+- CFDI multi-concepto: cada concepto se inserta en factura_concepto, pero la
+  descripción visible de la factura colapsa a "<n> conceptos" en vez de
+  detallar cada línea.
 """
 
 import uuid
@@ -17,7 +25,7 @@ from lxml import etree
 from django.conf import settings
 from django.db import connection
 
-from core.errors import ServiceError
+from core.errores import ServiceError
 from core.utils.normalizacion import normalizar_rfc
 
 
@@ -26,6 +34,34 @@ NS = {
     'cfdi': 'http://www.sat.gob.mx/cfd/4',
     'tfd': 'http://www.sat.gob.mx/TimbreFiscalDigital',
 }
+
+# Tope de bytes para un XML de factura. Vive aquí (capa de servicio) y no en la
+# view porque es un límite de dominio del XML que comparten dos entradas: la
+# carga manual (views/carga_xml_facturas.py) y la ingesta automática por correo
+# (ingesta_correo_svc.py). Definirlo una sola vez evita que las dos rutas
+# diverjan. 5 MB cubre de sobra un CFDI real (suelen pesar unos pocos KB).
+MAX_BYTES_XML = 5 * 1024 * 1024  # 5 MB
+
+# Parser endurecido, definido UNA sola vez a nivel de módulo y reutilizado en
+# cada parseo. El XML puede venir de un tercero (la ingesta por correo lo recibe
+# de un remitente que no tiene cuenta en el sistema), así que se apagan las
+# funciones peligrosas de lxml:
+#   - resolve_entities=False / load_dtd=False: un CFDI ajeno podría declarar
+#     entidades anidadas que al expandirse consumen toda la memoria del servidor
+#     (ataque de expansión de entidades, tipo "billion laughs"); sin resolución
+#     de entidades ni DTD, esa bomba nunca se expande.
+#   - no_network=True: impide que el parseo salga a la red a traer una DTD o
+#     entidad externa (SSRF / exfiltración vía XXE).
+#   - huge_tree=False: mantiene los límites internos de tamaño de lxml.
+#   - recover=False: un XML dañado se rechaza en vez de "adivinar" su contenido,
+#     preservando el contrato de error existente (XMLSyntaxError -> 400).
+_PARSER_CFDI = etree.XMLParser(
+    resolve_entities=False,
+    no_network=True,
+    load_dtd=False,
+    huge_tree=False,
+    recover=False,
+)
 
 # Tolerancia (en pesos) para la validación ligera de montos.
 TOLERANCIA_MONTOS = Decimal('1')
@@ -63,7 +99,7 @@ def parse_cfdi(xml_bytes):
     Lanza ValueError si el XML está malformado o no tiene la estructura esperada.
     """
     try:
-        root = etree.fromstring(xml_bytes)
+        root = etree.fromstring(xml_bytes, parser=_PARSER_CFDI)
     except etree.XMLSyntaxError as exc:
         # El detalle de lxml ("AttValue: ' expected, line 10, column 106…") no le
         # dice nada a quien revisa Pendientes; se queda en la cadena de

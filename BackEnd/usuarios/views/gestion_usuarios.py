@@ -1,9 +1,13 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from core.permisos import RolRequeridoMixin
 
 from ..services import GestionUsuariosService, UsuarioError
+from core.errores import respuesta_error_interno
+
+logger = logging.getLogger(__name__)
 
 
 class PersonaInsertView(RolRequeridoMixin, APIView):
@@ -23,8 +27,8 @@ class PersonaInsertView(RolRequeridoMixin, APIView):
             return Response({'num_persona': num_persona}, status=status.HTTP_201_CREATED)
         except UsuarioError as e:
             return Response({'error': e.mensaje}, status=e.status)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[usuarios.gestion_usuarios] error interno no controlado')
 
 
 class UsuarioInsertView(RolRequeridoMixin, APIView):
@@ -55,8 +59,8 @@ class UsuarioInsertView(RolRequeridoMixin, APIView):
             return Response({'error': e.mensaje}, status=e.status)
         except (TypeError, ValueError):
             return Response({'error': 'Datos inválidos.'}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[usuarios.gestion_usuarios] error interno no controlado')
 
 
 class UsuarioUpdateView(RolRequeridoMixin, APIView):
@@ -68,8 +72,8 @@ class UsuarioUpdateView(RolRequeridoMixin, APIView):
             if usuario is None:
                 return Response({'error': 'El usuario no existe.'}, status=status.HTTP_404_NOT_FOUND)
             return Response(usuario, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[usuarios.gestion_usuarios] error interno no controlado')
 
     def patch(self, request, num):
         try:
@@ -90,5 +94,5 @@ class UsuarioUpdateView(RolRequeridoMixin, APIView):
             return Response({'error': e.mensaje}, status=e.status)
         except (TypeError, ValueError):
             return Response({'error': 'Datos inválidos.'}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[usuarios.gestion_usuarios] error interno no controlado')

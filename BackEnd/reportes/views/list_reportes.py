@@ -1,8 +1,12 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from core.permisos import RolRequeridoMixin
 from ..services import ReportesService
+from core.errores import respuesta_error_interno
+
+logger = logging.getLogger(__name__)
 
 
 class ReportesListView(RolRequeridoMixin, APIView):
@@ -10,5 +14,5 @@ class ReportesListView(RolRequeridoMixin, APIView):
         try:
             resultado = ReportesService.get_reportes()
             return Response(resultado, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[reportes.list_reportes] error interno no controlado')

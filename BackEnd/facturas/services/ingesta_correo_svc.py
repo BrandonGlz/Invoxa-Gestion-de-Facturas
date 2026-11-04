@@ -3,8 +3,11 @@ Ingesta automática de facturas por correo (IMAP).
 
 Revisa la bandeja de entrada de la cuenta de ingesta y reutiliza
 registrar_factura_xml() (carga_xml_facturas_svc.py) para cada adjunto .xml
-encontrado, sin duplicar su lógica de parseo/validación/inserción (ver
-database/notas_pendientes_xml.md).
+encontrado, sin duplicar su lógica de parseo/validación/inserción. Comparte
+los mismos gaps de CFDI diferidos a propósito que carga_xml_facturas_svc.py
+(decisiones de producto, no bugs pendientes): sin deduplicación por UUID, sin
+columnas folio/serie persistidas, y CFDI multi-concepto colapsados en una
+descripción sintética.
 
 Además de las reglas del CFDI, esta ruta aplica una validación propia del
 correo: el remitente debe estar registrado en CONTACTO como contacto del
@@ -30,9 +33,15 @@ from core.utils.validacion import limpiar_texto
 from historial.services import HistorialMovimientoService
 from notificaciones.services import crear_notificacion
 
-from .carga_xml_facturas_svc import CargaXmlError, parse_cfdi, registrar_factura_xml
+from .carga_xml_facturas_svc import CargaXmlError, MAX_BYTES_XML, parse_cfdi, registrar_factura_xml
 
 logger = logging.getLogger(__name__)
+
+# Un adjunto que excede el tope se guarda en factura_xml_pendiente para revisión
+# manual, pero recortado a este tamaño: el inicio del XML contiene los datos de
+# identificación (UUID, emisor, receptor) y evita llenar el disco con el archivo
+# completo (decisión de producto del 2026-08-18; antes se guardaba el blob entero).
+MAX_BYTES_XML_PENDIENTE = 64 * 1024
 
 # Topes de las columnas VARCHAR de FACTURA_XML_PENDIENTE (ver create.sql). Los
 # tres valores vienen de fuera (cabeceras de un correo ajeno, o el texto de una
@@ -143,6 +152,19 @@ def _procesar_correo(conexion, id_correo):
     asunto = str(make_header(decode_header(mensaje.get('Subject') or '')))
 
     for xml_bytes in _extraer_adjuntos_xml(mensaje):
+        # Mismo tope de tamaño que la carga manual (MAX_BYTES_XML): un adjunto
+        # gigante de un remitente ajeno no debe llegar al parser. Se rechaza
+        # antes de parsear y queda en factura_xml_pendiente con su motivo, sin
+        # romper el barrido del buzón (se sigue con los demás adjuntos/correos).
+        if len(xml_bytes) > MAX_BYTES_XML:
+            _registrar_pendiente(
+                remitente, asunto,
+                'El archivo XML excede el tamaño máximo permitido (5 MB). '
+                'Se guardó solo el inicio del archivo para su revisión.',
+                xml_bytes[:MAX_BYTES_XML_PENDIENTE],
+            )
+            continue
+
         # Parseo previo (barato y sin I/O) solo para conocer el RFC emisor y
         # poder validar al remitente; registrar_factura_xml() vuelve a parsear
         # por su cuenta para no depender del origen del XML.

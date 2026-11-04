@@ -3,20 +3,39 @@ from django.db import connection
 from core.utils.db import dictfetchall
 from core.utils.paginacion import TAMANO_PAGINA_DEFECTO, consultar_pagina
 
+# Estados válidos por los que se puede filtrar el listado. Es lista blanca: si
+# el `estado` recibido no está aquí, se ignora y no se filtra. Los códigos son
+# los de EDO_FACTURA y coinciden con la columna estado_codigo de VW_Facturas.
+ESTADOS_VALIDOS = {'REC', 'AUT', 'REA', 'PAG'}
+
+
 class FacturasService:
     @staticmethod
-    def get_facturas(pagina=1, tamano_pagina=TAMANO_PAGINA_DEFECTO):
+    def get_facturas(pagina=1, tamano_pagina=TAMANO_PAGINA_DEFECTO, estado=None):
         """
         Página del listado de facturas. Devuelve el sobre de consultar_pagina
         ({'resultados', 'total', 'pagina', 'tamano_pagina', 'hay_mas'}); el
-        frontend va concatenando las páginas y filtra en el cliente sobre lo
-        que ya trajo.
+        frontend va concatenando las páginas.
 
-        "factura" es el alias de f.num en la vista, y es la columna por la que
-        ya ordenaba VW_Facturas.
+        Si `estado` es uno de ESTADOS_VALIDOS, la página se filtra en la BD por
+        ese estado (no en el cliente): así el filtro cubre TODAS las facturas,
+        no solo las 50 de la primera página. Cualquier otro valor (None, vacío o
+        desconocido) no filtra y devuelve todos los estados.
+
+        El listado ordena por 'prioridad, factura' (Recibidas primero); ambas
+        columnas las trae VW_Facturas ('factura' es el alias de f.num).
         """
+        condiciones = None
+        parametros = None
+        if estado in ESTADOS_VALIDOS:
+            condiciones = ['estado_codigo = %s']
+            parametros = [estado]
+
         with connection.cursor() as cursor:
-            return consultar_pagina(cursor, 'VW_Facturas', 'factura', pagina, tamano_pagina)
+            return consultar_pagina(
+                cursor, 'VW_Facturas', 'prioridad, factura', pagina, tamano_pagina,
+                condiciones, parametros,
+            )
 
     @staticmethod
     def get_factura_detalle(num):

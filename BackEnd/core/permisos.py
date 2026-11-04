@@ -64,3 +64,27 @@ class RolRequeridoMixin:
 
     roles_permitidos = None
     permission_classes = [TieneRolPermitido]
+
+
+def num_usuario_de_sesion(request):
+    """
+    Devuelve el `num` del usuario autenticado, leído SIEMPRE de la sesión.
+
+    H3 (defensa anti-IDOR): el usuario al que se le atribuye una acción sale de
+    `request.session`, nunca del cuerpo ni del query string. Se ignora cualquier
+    `num_usuario` que traiga el cliente: si no, bastaría con cambiar ese número
+    para actuar a nombre de otra persona (y dejarle a ella el movimiento en
+    historial y las notificaciones).
+
+    Sin sesión => 401 (SesionRequerida), no 400: el frontend distingue "no has
+    iniciado sesión" de "mandaste mal los datos". Las vistas que usan
+    `RolRequeridoMixin` ya exigen sesión válida antes de llegar aquí, así que
+    esto no debería dispararse; se valida igual para no depender de ese orden.
+    """
+    num_usuario = request.session.get('num')
+    if num_usuario is None:
+        raise SesionRequerida()
+    try:
+        return int(num_usuario)
+    except (TypeError, ValueError):
+        raise SesionRequerida()

@@ -1,3 +1,4 @@
+import logging
 from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -6,6 +7,9 @@ from core.permisos import RolRequeridoMixin
 
 from notificaciones.services import crear_notificacion
 from ..services import descartar_xml_pendiente, listar_xml_pendientes, obtener_xml_pendiente
+from core.errores import respuesta_error_interno
+
+logger = logging.getLogger(__name__)
 
 
 class XmlPendientesListView(RolRequeridoMixin, APIView):
@@ -23,8 +27,8 @@ class XmlPendientesListView(RolRequeridoMixin, APIView):
     def get(self, request):
         try:
             return Response(listar_xml_pendientes(), status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.xml_pendientes] error interno no controlado')
 
 
 class DescargaXmlPendienteView(RolRequeridoMixin, APIView):
@@ -80,5 +84,5 @@ class DescartarXmlPendienteView(RolRequeridoMixin, APIView):
                 )
 
             return Response({'mensaje': 'Pendiente descartado.'}, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[facturas.xml_pendientes] error interno no controlado')

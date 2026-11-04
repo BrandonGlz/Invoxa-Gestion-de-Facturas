@@ -1,9 +1,13 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from core.permisos import RolRequeridoMixin
 from core.utils.normalizacion import normalizar_rfc
 from ..services import SucursalesService
+from core.errores import respuesta_error_interno
+
+logger = logging.getLogger(__name__)
 
 
 class SucursalesView(RolRequeridoMixin, APIView):
@@ -15,8 +19,8 @@ class SucursalesView(RolRequeridoMixin, APIView):
         try:
             resultado = SucursalesService.get_sucursales()
             return Response(resultado, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[proveedores.sucursales] error interno no controlado')
 
     def post(self, request):
         datos = request.data
@@ -39,5 +43,5 @@ class SucursalesView(RolRequeridoMixin, APIView):
                 {'num': num, 'nombre': datos.get('nombre').strip()},
                 status=status.HTTP_201_CREATED,
             )
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[proveedores.sucursales] error interno no controlado')

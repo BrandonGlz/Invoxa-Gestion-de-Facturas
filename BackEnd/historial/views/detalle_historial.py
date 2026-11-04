@@ -1,8 +1,12 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from core.permisos import RolRequeridoMixin
 from ..services import HistorialDetalleService
+from core.errores import respuesta_error_interno
+
+logger = logging.getLogger(__name__)
 
 
 class HistorialDetalleListView(RolRequeridoMixin, APIView):
@@ -24,5 +28,5 @@ class HistorialDetalleListView(RolRequeridoMixin, APIView):
         try:
             resultado = HistorialDetalleService.get_actividad_reciente(fecha_cursor)
             return Response(resultado, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[historial.detalle_historial] error interno no controlado')

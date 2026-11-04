@@ -1,9 +1,13 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from core.permisos import RolRequeridoMixin
 
 from ..services import PerfilService, PerfilError
+from core.errores import respuesta_error_interno
+
+logger = logging.getLogger(__name__)
 
 
 class PerfilView(RolRequeridoMixin, APIView):
@@ -24,8 +28,8 @@ class PerfilView(RolRequeridoMixin, APIView):
             if perfil is None:
                 return Response({'error': 'El usuario no existe.'}, status=status.HTTP_404_NOT_FOUND)
             return Response(perfil, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[perfil.perfil] error interno no controlado')
 
     def patch(self, request, num_usuario=None):
         datos = request.data
@@ -51,8 +55,8 @@ class PerfilView(RolRequeridoMixin, APIView):
             return Response(perfil, status=status.HTTP_200_OK)
         except PerfilError as e:
             return Response({'error': e.mensaje}, status=e.status)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[perfil.perfil] error interno no controlado')
 
 
 class ActualizarContrasenaPerfilView(RolRequeridoMixin, APIView):
@@ -81,5 +85,5 @@ class ActualizarContrasenaPerfilView(RolRequeridoMixin, APIView):
             return Response({'mensaje': 'Contraseña actualizada correctamente.'}, status=status.HTTP_200_OK)
         except PerfilError as e:
             return Response({'error': e.mensaje}, status=e.status)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[perfil.perfil] error interno no controlado')

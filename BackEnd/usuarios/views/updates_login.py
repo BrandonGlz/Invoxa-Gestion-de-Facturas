@@ -1,9 +1,14 @@
+import logging
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.core.cache import cache
+from core.errores import MENSAJE_ERROR_INTERNO
 from ..services import RecuperarService
 import hmac
+
+logger = logging.getLogger(__name__)
 
 # A7: el flujo de recuperación es legítimamente sin sesión (el usuario olvidó
 # su contraseña), pero no puede permitir fuerza bruta sobre el código de 5
@@ -12,6 +17,11 @@ import hmac
 MAX_INTENTOS_RECUPERACION = 5
 
 class ActualizarContraView(APIView):
+    # Endpoint de acceso público: scope 'acceso' (30/min por IP) para frenar
+    # el barrido automatizado del código de 5 dígitos (H6). Complementa al
+    # contador de intentos por correo de este mismo flujo (A7).
+    throttle_scope = 'acceso'
+
     def post(self, request):
         try:
             correo = request.data.get('correo')
@@ -47,5 +57,12 @@ class ActualizarContraView(APIView):
             else:
                 return Response({'exito': False, 'mensaje': 'Usuario no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
 
-        except Exception as e:
-            return Response({'exito': False, 'mensaje': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            # H4: el detalle real se registra en el log del servidor; al cliente
+            # solo le llega un mensaje genérico. Se conserva la forma de respuesta
+            # {'exito': False, 'mensaje': ...} que espera este flujo.
+            logger.exception('[usuarios.updates_login] error interno al actualizar contraseña')
+            return Response(
+                {'exito': False, 'mensaje': MENSAJE_ERROR_INTERNO},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )

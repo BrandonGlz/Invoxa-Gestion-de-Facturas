@@ -1,7 +1,8 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from core.permisos import RolRequeridoMixin
+from core.permisos import RolRequeridoMixin, num_usuario_de_sesion
 
 from ..services import GestionProveedoresService, ProveedorError
 
@@ -27,22 +28,27 @@ def _extraer_datos(datos):
         'sucursal': datos.get('sucursal') or None,
         'contactos': [c.strip() for c in contactos if str(c).strip()],
     }
+from core.errores import respuesta_error_interno
+
+logger = logging.getLogger(__name__)
 
 
 class ProveedorInsertView(RolRequeridoMixin, APIView):
     roles_permitidos = ['ADM']
 
     def post(self, request):
+        # H3: el usuario que queda registrado como quien dio de alta al
+        # proveedor sale SIEMPRE de la sesión, nunca del cuerpo, para que nadie
+        # cree un proveedor a nombre de otro. Se ignora cualquier num_usuario
+        # que traiga el body. Va FUERA del try: el `except Exception` de abajo
+        # convertiría el 401 de SesionRequerida en un 500.
+        num_usuario = num_usuario_de_sesion(request)
         try:
             datos = _extraer_datos(request.data)
 
-            num_usuario = request.data.get('num_usuario')
-            if not num_usuario:
-                raise ProveedorError('Falta num_usuario.', 400)
-
             num = GestionProveedoresService.crear_proveedor(
                 datos['nombre'], datos['rfc'], datos['estado'], datos['sucursal'],
-                datos['contactos'], int(num_usuario),
+                datos['contactos'], num_usuario,
             )
             return Response(
                 {'num': num, 'mensaje': f'Proveedor {num} creado correctamente.'},
@@ -52,8 +58,8 @@ class ProveedorInsertView(RolRequeridoMixin, APIView):
             return Response({'error': e.mensaje}, status=e.status)
         except (TypeError, ValueError):
             return Response({'error': 'Datos inválidos.'}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[proveedores.gestion_proveedores] error interno no controlado')
 
 
 class ProveedorUpdateView(RolRequeridoMixin, APIView):
@@ -65,8 +71,8 @@ class ProveedorUpdateView(RolRequeridoMixin, APIView):
             if proveedor is None:
                 return Response({'error': 'El proveedor no existe.'}, status=status.HTTP_404_NOT_FOUND)
             return Response(proveedor, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[proveedores.gestion_proveedores] error interno no controlado')
 
     def patch(self, request, num):
         try:
@@ -83,5 +89,5 @@ class ProveedorUpdateView(RolRequeridoMixin, APIView):
             return Response({'error': e.mensaje}, status=e.status)
         except (TypeError, ValueError):
             return Response({'error': 'Datos inválidos.'}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return respuesta_error_interno(logger, '[proveedores.gestion_proveedores] error interno no controlado')

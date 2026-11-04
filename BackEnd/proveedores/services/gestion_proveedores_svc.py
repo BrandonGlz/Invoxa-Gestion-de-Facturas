@@ -1,6 +1,6 @@
 from django.db import connection
 
-from core.errors import ServiceError
+from core.errores import ServiceError
 from core.utils.normalizacion import normalizar_rfc
 from core.utils.validacion import limpiar_texto
 
